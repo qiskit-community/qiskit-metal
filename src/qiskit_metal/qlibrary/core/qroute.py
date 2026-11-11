@@ -592,18 +592,78 @@ class QRoute(QComponent):
         """Computes how much length to deduce for compensating the fillet
         settings.
 
+        A corner that turns by an angle t and is rounded with the fillet is
+        shorter than the sharp corner by 2 * fillet * tan(t / 2) - fillet * t,
+        which is (2 - pi / 2) * fillet at a right angle. Only the corners the
+        renderers round count. A corner next to a segment shorter than twice
+        the fillet (once the fillet, for a segment that ends at a pin) is drawn
+        sharp and does not save anything (see ``good_fillet_idxs``). So is a
+        corner whose arc needs more than a segment beside it, which can
+        happen at turns of more than 90 degrees.
+
         Args:
             points (list or array): List of vertices that will be receiving the corner rounding radius
 
         Return:
-            length_excess (float): Corner rounding radius excess multiplied by the number of points
+            length_excess (float): Length saved by rounding the corners
         """
         # deduct the corner rounding (WARNING: assumes fixed fillet for all corners)
+        fillet = self.p.fillet
+        return sum(
+            2 * fillet * math.tan(turn / 2) - fillet * turn
+            for turn in self._rounded_corner_turns(points)
+        )
+
+    def _rounded_corner_turns(self, points) -> list:
+        """The angle by which each corner the renderers round turns.
+
+        A corner is rounded where ``good_fillet_idxs`` allows it and, as in
+        ``QMplRenderer._calc_fillet``, the route neither goes straight on nor
+        turns back and the arc fits beside the corner. The points are rounded
+        to the design's precision first, as they are in the qgeometry table
+        the renderers read.
+        """
+        # Imported here: at module level it is circular when the docs build
+        # skips the renderers' import of utility_functions.
+        from qiskit_metal.toolbox_python.utility_functions import good_fillet_idxs
+
+        fillet = self.p.fillet
+        precision = self.design.template_options.PRECISION
+        points = np.around(np.asarray(points, dtype=float), precision)
+        turns = []
+        # the start and end point are the pins, so no corner rounding
+        for i in good_fillet_idxs(list(points), fillet, precision):
+            to_start = points[i - 1] - points[i]
+            to_end = points[i + 1] - points[i]
+            start_norm, end_norm = norm(to_start), norm(to_end)
+            if not start_norm or not end_norm:
+                continue
+            angle = np.arccos(
+                np.clip(np.dot(to_start / start_norm, to_end / end_norm), -1.0, 1.0)
+            )
+            if angle < 1e-6 or np.pi - angle < 1e-6:
+                continue
+            if fillet / np.tan(angle / 2) > min(start_norm, end_norm):
+                continue
+            turns.append(np.pi - angle)
+        return turns
+
+    def _sharp_corner_count(self) -> int:
+        """How many corners of the route are drawn sharp."""
+        points = self.get_points()
+        return len(points) - 2 - len(self._rounded_corner_turns(points))
+
+    def _length_every_corner_rounded(self) -> float:
+        """The length as if every corner were a right angle rounded with the
+        fillet, which is what ``length`` gave before #1292. The meander
+        routes are sized with it, so that their shape does not change. The
+        arithmetic is the old one, step for step, so the result is the same
+        to the last bit."""
+        points = self.get_points()
+        length = sum(norm(points[i + 1] - points[i]) for i in range(len(points) - 1))
         length_arch = 0.5 * self.p.fillet * math.pi
         length_corner = 2 * self.p.fillet
-        length_excess = length_corner - length_arch
-        # the start and and point are the pins, so no corner rounding
-        return (len(points) - 2) * length_excess
+        return length - (len(points) - 2) * (length_corner - length_arch)
 
     def assign_direction_to_anchor(self, ref_pt: QRoutePoint, anchor_pt: QRoutePoint):
         """Method to assign a direction to a point. Currently assigned as the
