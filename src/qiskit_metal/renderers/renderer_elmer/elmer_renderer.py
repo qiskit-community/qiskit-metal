@@ -5,6 +5,9 @@ import pandas as pd
 
 from qiskit_metal import Dict
 from qiskit_metal.renderers.renderer_base import QRendererAnalysis
+from qiskit_metal.renderers.renderer_elmer.elmer_configs import (
+    materials as elmer_materials,
+)
 from qiskit_metal.renderers.renderer_elmer.elmer_runner import ElmerRunner
 from qiskit_metal.renderers.renderer_gmsh.gmsh_renderer import QGmshRenderer
 from qiskit_metal.toolbox_metal.nets import (
@@ -38,6 +41,11 @@ class QElmerRenderer(QRendererAnalysis):
         * postprocessing_file -- Name of ElmerFEM postprocessing output file ending in '.msh'.
         * output_file -- Name of ElmerFEM results output file ending in '.result'.
 
+        * material_properties -- Material properties by material name. The one
+                                 property is `eps_r`, the relative permittivity.
+                                 Defaults to empty: vacuum is 1 and silicon is 11.45.
+                                 Example: `options.material_properties.silicon.eps_r = 11.9`.
+
     QElmerRenderer Default Setup:
         * capacitance -- Default setup for capacitance simulation:
 
@@ -57,6 +65,8 @@ class QElmerRenderer(QRendererAnalysis):
         * eigenmode -- Default setup for Eigenmode simulation (to be added in future).
 
         * materials -- Materials used in the simulation. Defaults to `["vacuum", "silicon"]`.
+                       Each dielectric layer uses the material named in the design's
+                       layer stack; a name missing from this list is added.
 
         * constants -- Default constants to be included in the simulation:
 
@@ -97,6 +107,9 @@ class QElmerRenderer(QRendererAnalysis):
         simulation_input_file="case.sif",
         postprocessing_file="case.msh",
         output_file="case.result",
+        # Per-material overrides, e.g. Dict(silicon=Dict(eps_r=11.9)).
+        # Empty: use the values in elmer_configs.materials.
+        material_properties=Dict(),
     )
 
     default_setup = Dict(
@@ -433,7 +446,8 @@ class QElmerRenderer(QRendererAnalysis):
         self._elmer_runner.solver["capacitance"].update(cap_setup)
 
         # Load materials
-        materials = self._elmer_runner.load_materials(setup["materials"])
+        names, materials = self._load_materials(setup)
+        setup = Dict(setup, materials=names)
 
         # Add equation
         eqn = self._elmer_runner.add_equation(equation_name, solvers=solvers)
@@ -459,48 +473,133 @@ class QElmerRenderer(QRendererAnalysis):
         # Write the simulation input file (SIF)
         self.write_sif()
 
+    def _dielectric_groups(self) -> dict[str, dict[str, int]]:
+        """The dielectric volumes in the mesh, grouped by material name.
+
+        The name is the `material` of the layer in the design's layer stack.
+
+        Returns:
+            dict[str, dict[str, int]]: `{material: {physical group name: tag}}`.
+        """
+        groups = dict()
+        for layer, ph_geoms in self.gmsh.physical_groups.items():
+            if layer in ["global", "chips"]:
+                continue
+
+            bodies = {
+                k: v
+                for k, v in ph_geoms.items()
+                if ("dielectric" in k) and ("_sfs" not in k)
+            }
+            if bodies:
+                (material,) = self.design.ls.get_properties_for_layer_datatype(
+                    ["material"], int(layer)
+                )
+                groups.setdefault(str(material).strip(), {}).update(bodies)
+        return groups
+
+    def _material_properties(self, name: str) -> dict:
+        """ElmerFEM properties of one material.
+
+        Args:
+            name (str): Material name.
+
+        Raises:
+            ValueError: If an option isn't supported, or the material has no
+                        relative permittivity.
+
+        Returns:
+            dict: Keys and values of the `Material` section of the SIF.
+        """
+        properties = dict(elmer_materials.get(name, {}))
+        overrides = self._options["material_properties"].get(name, {})
+
+        unknown = set(overrides) - {"eps_r"}
+        if unknown:
+            raise ValueError(
+                f"material_properties.{name} has unsupported option(s) "
+                f"{sorted(unknown)}. The Elmer renderer supports only 'eps_r'."
+            )
+        if "eps_r" in overrides:
+            eps_r = overrides["eps_r"]
+            try:
+                valid = 0 < float(eps_r) < float("inf")
+            except (TypeError, ValueError):
+                valid = False
+            if not valid:
+                raise ValueError(
+                    f"material_properties.{name}.eps_r must be a positive number, "
+                    f"got {eps_r!r}."
+                )
+            properties["Relative Permittivity"] = eps_r
+
+        if "Relative Permittivity" not in properties:
+            raise ValueError(
+                f"No relative permittivity for material '{name}'. Set it with "
+                f"renderer.options.material_properties['{name}'] = dict(eps_r=...)."
+            )
+        return properties
+
+    def _load_materials(self, setup: dict) -> tuple[list[str], list[int]]:
+        """Adds the materials that the mesh needs to the simulation.
+
+        Args:
+            setup (dict): Setup parameters to be used in simulation.
+
+        Raises:
+            ValueError: If `material_properties` names a material that isn't in
+                        the simulation (for example, because of a typo).
+
+        Returns:
+            tuple[list[str], list[int]]: Material names, and their ElmerFEM IDs.
+        """
+        used = ["vacuum", *self._dielectric_groups()]
+        # Keep the order of the setup, so default input files don't change.
+        names = [name for name in setup["materials"] if name in used]
+        names += [name for name in used if name not in names]
+
+        unused = set(self._options["material_properties"]) - set(names)
+        if unused:
+            raise ValueError(
+                f"material_properties sets {sorted(unused)}, but this simulation "
+                f"uses only {names}. Set the material of a layer in the "
+                "design's layer stack."
+            )
+
+        # A repeated setup may use other materials: IDs follow this order.
+        self._elmer_runner.material.clear()
+        return names, [
+            self._elmer_runner.add_material(name, self._material_properties(name))
+            for name in names
+        ]
+
     def define_bodies(
         self, setup: dict, equation: int, materials: list[int]
-    ) -> list[list]:
+    ) -> list[int]:
         """Assigns bodies to simulation model.
 
         Args:
             setup (dict): Setup parameters to be used in simulation.
             equation (int): Type of equation for solver.
-            materials (list[int]): Materials used by bodies in the design.
+            materials (list[int]): ElmerFEM IDs of `setup["materials"]`, in order.
 
         Returns:
-            list[list]: Information about the bodies in the design.
+            list[int]: IDs of the bodies in the design.
         """
-        bodies = []
-        for i, material in enumerate(setup["materials"]):
-            if material == "vacuum":
-                bodies += [
-                    self._elmer_runner.add_body(
-                        "vacuum_box",
-                        [self.gmsh.physical_groups["global"]["vacuum_box"]],
-                        equation,
-                        materials[i],
-                    )
-                ]
-            if material == "silicon":
-                substrate_geoms = dict()
-                for layer, ph_geoms in self.gmsh.physical_groups.items():
-                    if layer in ["global", "chips"]:
-                        continue
-
-                    sub = {
-                        k: v
-                        for k, v in ph_geoms.items()
-                        if ("dielectric" in k) and ("_sfs" not in k)
-                    }
-                    substrate_geoms.update(sub)
-
-                bodies += [
-                    self._elmer_runner.add_body(name, [body], equation, materials[i])
-                    for name, body in substrate_geoms.items()
-                ]
-
+        ids = dict(zip(setup["materials"], materials))
+        bodies = [
+            self._elmer_runner.add_body(
+                "vacuum_box",
+                [self.gmsh.physical_groups["global"]["vacuum_box"]],
+                equation,
+                ids["vacuum"],
+            )
+        ]
+        for material, geoms in self._dielectric_groups().items():
+            bodies += [
+                self._elmer_runner.add_body(name, [body], equation, ids[material])
+                for name, body in geoms.items()
+            ]
         return bodies
 
     def define_boundaries(self) -> tuple[list[list], int]:

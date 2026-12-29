@@ -250,7 +250,7 @@ How the matrix is consumed in Metal:
 | Layer stack | A `material` column per `(chip, layer, datatype)` with `pec` / `silicon` by default. No property values. | `toolbox_metal/layer_stack_handler.py:20-66` |
 | `DesignPlanar` chips | `material="silicon"`, `size_z` | `designs/design_planar.py:94-108` |
 | Gmsh | Ignores `material`; a layer counts as metal or dielectric through `layer_types` | `gmsh_renderer.py:116-117` |
-| ElmerFEM | Hard-coded `materials=["vacuum", "silicon"]`, silicon εr = 11.45; every dielectric layer is treated as silicon | `elmer_renderer.py:108`, `elmer_configs.py:7-15` |
+| ElmerFEM | `options.material_properties` sets εr by material name (scalar only; silicon is 11.45 by default). Each dielectric layer uses its layer-stack `material` (#1274). | `elmer_renderer.py`, `elmer_configs.py` |
 | Ansys COM | The chip `material` name is looked up in the AEDT library, so the values come from AEDT | `ansys_renderer.py:1613, 1628` |
 | scikit-fem tutorials | εr = 11.9, the value used in the reproduced paper | `package_modes.py:58` |
 | Analytic CPW formulas | εr = 11.45 default | `analyses/em/cpw_calculations.py:50` |
@@ -261,7 +261,7 @@ How the matrix is consumed in Metal:
 
 - "silicon" means εr = 11.45 in Elmer and SQDMetal, 11.9 in the scikit-fem
   tutorials, and whatever AEDT's library says in HFSS.
-- The layer stack names materials, but no Metal code reads the name.
+- The layer stack names materials, but only the Elmer renderer reads the name.
 - There is no place for a loss tangent, anisotropy, or a thin interface
   layer.
 
