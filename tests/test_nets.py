@@ -179,9 +179,7 @@ class TestNets(unittest.TestCase):
 
             class _Strips(QComponent):
                 def make(self, _order=order):
-                    self.add_qgeometry(
-                        "poly", {k: strips[k] for k in _order}, layer=1
-                    )
+                    self.add_qgeometry("poly", {k: strips[k] for k in _order}, layer=1)
 
             design = designs.MultiPlanar({}, overwrite_enabled=True)
             _Strips(design, "S")
