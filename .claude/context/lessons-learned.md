@@ -559,7 +559,7 @@ custom additions that weren't exported.
 ```bash
 uv pip install --python .tox/docs/bin/python pypandoc_binary
 mkdir -p /tmp/pandoc-bin
-ln -sf "$(realpath .tox/docs/lib/python3.12/site-packages/pypandoc/files/pandoc)" \
+ln -sf "$(realpath .tox/docs/lib/python3.13/site-packages/pypandoc/files/pandoc)" \
        /tmp/pandoc-bin/pandoc
 export PATH="/tmp/pandoc-bin:$PATH"
 ```

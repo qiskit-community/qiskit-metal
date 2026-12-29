@@ -14,7 +14,7 @@ jobs:
     env:
       FORCE_COLOR: "1"
       UV_MANAGED_PYTHON: "True"
-      UV_PYTHON: "3.12"
+      UV_PYTHON: "3.13"
     steps:
       - uses: actions/checkout@v6
         with:
