@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="apple-touch-icon" href="_static/apple-touch-icon.png"><link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Architecture" href="architecture.html"><link rel="prev" title="Frequently asked questions" href="faq.html">
 
-    <link rel="shortcut icon" href="_static/favicon.ico"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="_static/favicon.ico"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Contributing to Quantum Metal - Quantum Metal 0.10.2</title>
       <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
@@ -664,12 +664,12 @@ ruff 0.15.14; CI uses the latest ruff.</p>
 </section>
 <section id="build-the-docs">
 <h2>Build the docs<a class="headerlink" href="#build-the-docs" title="Link to this heading">¶</a></h2>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.12<span class="w"> </span>--group<span class="w"> </span>docs<span class="w"> </span>sphinx-build<span class="w"> </span>-b<span class="w"> </span>html<span class="w"> </span>docs<span class="w"> </span>docs/_build/html
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.13<span class="w"> </span>--group<span class="w"> </span>docs<span class="w"> </span>sphinx-build<span class="w"> </span>-b<span class="w"> </span>html<span class="w"> </span>docs<span class="w"> </span>docs/_build/html
 </pre></div>
 </div>
 <p>Open <code class="docutils literal notranslate"><span class="pre">docs/_build/html/index.html</span></code>. Notebooks are not executed during the build;
 the docs show their stored outputs. Set <code class="docutils literal notranslate"><span class="pre">QISKIT_DOCS_BUILD_TUTORIALS</span></code> to execute
-them. The CI docs job runs <code class="docutils literal notranslate"><span class="pre">tox</span> <span class="pre">-e</span> <span class="pre">docs</span></code> (Python 3.12, lite install); for live
+them. The CI docs job runs <code class="docutils literal notranslate"><span class="pre">tox</span> <span class="pre">-e</span> <span class="pre">docs</span></code> (Python 3.13, lite install); for live
 rebuilding while you edit, use <code class="docutils literal notranslate"><span class="pre">tox</span> <span class="pre">-e</span> <span class="pre">docs-autobuild</span></code>.</p>
 <p>The component gallery, its images and the component catalog are generated at build
 time (<code class="docutils literal notranslate"><span class="pre">_dev/generate_qcomponent_gallery.py</span></code>); do not commit
