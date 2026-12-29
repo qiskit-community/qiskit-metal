@@ -863,11 +863,18 @@ renderer needs to update custom columns and values within QDesign.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="qiskit_metal.renderers.QQ3DPyaedt.analyze_setup">
-<span class="sig-name descname"><span class="pre">analyze_setup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">setup_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/qiskit_metal/renderers/renderer_ansys_pyaedt/q3d_renderer_aedt.html#QQ3DPyaedt.analyze_setup"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qiskit_metal.renderers.QQ3DPyaedt.analyze_setup" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">analyze_setup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">setup_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../_modules/qiskit_metal/renderers/renderer_ansys_pyaedt/q3d_renderer_aedt.html#QQ3DPyaedt.analyze_setup"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qiskit_metal.renderers.QQ3DPyaedt.analyze_setup" title="Link to this definition">¶</a></dt>
 <dd><p>Run a specific solution setup in Ansys Q3D.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>setup_name</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Name of setup.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Value returned from pyaedt.analyze_setup(), or False if the
+nets could not be identified.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1468,7 +1475,7 @@ Defaults to None.</p></li>
             
             <a href="https://github.com/pradyunsg/furo">Furo</a>
             <div class="last-updated">
-              Last updated on 2026/11/25</div>
+              Last updated on 2026/12/29</div>
           </div>
           <div class="right-details">
             

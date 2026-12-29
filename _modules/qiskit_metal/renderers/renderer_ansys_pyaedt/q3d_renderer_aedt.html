@@ -955,18 +955,22 @@
 
 <div class="viewcode-block" id="QQ3DPyaedt.analyze_setup">
 <a class="viewcode-back" href="../../../../apidocs/qiskit_metal.renderers.QQ3DPyaedt.html#qiskit_metal.renderers.QQ3DPyaedt.analyze_setup">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">analyze_setup</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">setup_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">analyze_setup</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">setup_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Run a specific solution setup in Ansys Q3D.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            setup_name (str): Name of setup.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            bool: Value returned from pyaedt.analyze_setup(), or False if the</span>
+<span class="sd">            nets could not be identified.</span>
 <span class="sd">        """</span>
         <span class="c1"># Activate project_name and design_name before anything else</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">activate_user_project_design</span><span class="p">()</span>
 
         <span class="k">if</span> <span class="n">setup_name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_app</span><span class="o">.</span><span class="n">setup_names</span><span class="p">:</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_app</span><span class="o">.</span><span class="n">auto_identify_nets</span><span class="p">():</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">current_app</span><span class="o">.</span><span class="n">analyze_setup</span><span class="p">(</span><span class="n">setup_name</span><span class="p">)</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_app</span><span class="o">.</span><span class="n">analyze_setup</span><span class="p">(</span><span class="n">setup_name</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
                     <span class="s2">"Auto Identify Nets returned False. "</span>
@@ -980,13 +984,14 @@
             <span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">add_q3d_setup</span><span class="p">(</span><span class="n">setup_name</span><span class="p">)</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_app</span><span class="o">.</span><span class="n">auto_identify_nets</span><span class="p">():</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">current_app</span><span class="o">.</span><span class="n">analyze_setup</span><span class="p">(</span><span class="n">setup_name</span><span class="p">)</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_app</span><span class="o">.</span><span class="n">analyze_setup</span><span class="p">(</span><span class="n">setup_name</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
                     <span class="s2">"Auto Identify Nets returned False. "</span>
                     <span class="s2">"Please review your design to see what is failing. "</span>
                     <span class="s2">"Within Ansys, press simulation in the tab, then validate (green check mark)."</span>
-                <span class="p">)</span></div>
+                <span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span></div>
 
 
     <span class="c1"># Below commands are from a notebook which shows abstraction usage.</span>
@@ -1043,7 +1048,6 @@
 
         <span class="n">c1_units</span> <span class="o">=</span> <span class="n">cap_data</span><span class="o">.</span><span class="n">units_data</span>  <span class="c1"># noqa: F841</span>
 
-        <span class="n">all_cap_data_magnitude</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">all_cap_data_magnitude_freqs</span> <span class="o">=</span> <span class="p">{}</span>
 
         <span class="n">confirm_freq</span> <span class="o">=</span> <span class="n">cap_data</span><span class="o">.</span><span class="n">active_intrinsic</span><span class="p">[</span><span class="s2">"Freq"</span><span class="p">]</span>  <span class="c1"># Is 5.0</span>
@@ -1052,12 +1056,25 @@
             <span class="n">confirm_freq</span> <span class="o">=</span> <span class="p">[</span><span class="n">confirm_freq</span><span class="p">]</span>
 
         <span class="k">for</span> <span class="n">freq</span> <span class="ow">in</span> <span class="n">confirm_freq</span><span class="p">:</span>
-            <span class="n">all_cap_data_magnitude</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">freq</span><span class="p">)</span>
+            <span class="n">cap_data</span><span class="o">.</span><span class="n">active_intrinsic</span><span class="p">[</span><span class="s2">"Freq"</span><span class="p">]</span> <span class="o">=</span> <span class="n">freq</span>
+            <span class="c1"># full_matrix_mag_phase[0] is {expression: ndarray}, not a</span>
+            <span class="c1"># DataFrame, so read each expression's magnitude per pass.</span>
+            <span class="n">mag_by_expr</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">expr</span> <span class="ow">in</span> <span class="n">cap_data</span><span class="o">.</span><span class="n">expressions</span><span class="p">:</span>
+                <span class="n">passes</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">cap_data</span><span class="o">.</span><span class="n">get_expression_data</span><span class="p">(</span>
+                    <span class="n">expression</span><span class="o">=</span><span class="n">expr</span><span class="p">,</span> <span class="n">formula</span><span class="o">=</span><span class="s2">"magnitude"</span><span class="p">,</span> <span class="n">sweeps</span><span class="o">=</span><span class="s2">"Pass"</span>
+                <span class="p">)</span>
+                <span class="n">mag_by_expr</span><span class="p">[</span><span class="n">expr</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="nb">float</span><span class="p">(</span><span class="n">p</span><span class="p">):</span> <span class="nb">float</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">passes</span><span class="p">,</span> <span class="n">values</span><span class="p">)}</span>
+
+            <span class="n">all_cap_data_magnitude</span> <span class="o">=</span> <span class="p">[</span><span class="n">freq</span><span class="p">]</span>
             <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">cap_data</span><span class="o">.</span><span class="n">intrinsics</span><span class="p">[</span><span class="s2">"Pass"</span><span class="p">]:</span>
-                <span class="c1"># cap_real_imag = cap_data.full_matrix_real_imag</span>
-                <span class="n">cap_mag</span> <span class="o">=</span> <span class="n">cap_data</span><span class="o">.</span><span class="n">full_matrix_mag_phase</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">item</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
-                <span class="n">cap_mag_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">convert_to_dataframe</span><span class="p">(</span><span class="n">cap_mag</span><span class="p">)</span>
-                <span class="n">all_cap_data_magnitude</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cap_mag_df</span><span class="p">)</span>
+                <span class="n">cap_mag</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+                    <span class="p">{</span>
+                        <span class="n">expr</span><span class="p">:</span> <span class="n">by_pass</span><span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">item</span><span class="p">)]</span>
+                        <span class="k">for</span> <span class="n">expr</span><span class="p">,</span> <span class="n">by_pass</span> <span class="ow">in</span> <span class="n">mag_by_expr</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                    <span class="p">}</span>
+                <span class="p">)</span>
+                <span class="n">all_cap_data_magnitude</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">convert_to_dataframe</span><span class="p">(</span><span class="n">cap_mag</span><span class="p">))</span>
             <span class="n">all_cap_data_magnitude_freqs</span><span class="p">[</span><span class="n">freq</span><span class="p">]</span> <span class="o">=</span> <span class="n">all_cap_data_magnitude</span>
         <span class="k">return</span> <span class="n">all_cap_data_magnitude_freqs</span></div>
 
@@ -1176,7 +1193,7 @@
             
             <a href="https://github.com/pradyunsg/furo">Furo</a>
             <div class="last-updated">
-              Last updated on 2026/11/25</div>
+              Last updated on 2026/12/29</div>
           </div>
           <div class="right-details">
             

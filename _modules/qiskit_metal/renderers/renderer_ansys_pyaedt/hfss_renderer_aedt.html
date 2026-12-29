@@ -586,24 +586,23 @@
         </div>
         <article role="main" id="furo-main-content">
           <h1>Source code for qiskit_metal.renderers.renderer_ansys_pyaedt.hfss_renderer_aedt</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""</span>
-<span class="sd">Variables</span>
+<span></span><span class="sd">"""HFSS renderer built on pyaedt (``ansys.aedt.core``, pyaedt 1.x).</span>
 
-<span class="sd">from pyaedt.HFSS import HFSS</span>
-<span class="sd">with HFSS as hfss:</span>
-<span class="sd">     hfss["dim"] = "1mm"   # design variable</span>
-<span class="sd">     hfss["$dim"] = "1mm"  # project variable</span>
+<span class="sd">Variables::</span>
 
-<span class="sd">Modeler</span>
+<span class="sd">    from ansys.aedt.core import Hfss</span>
 
-<span class="sd"># Create a box, assign variables, and assign materials.</span>
+<span class="sd">    with Hfss() as hfss:</span>
+<span class="sd">        hfss["dim"] = "1mm"   # design variable</span>
+<span class="sd">        hfss["$dim"] = "1mm"  # project variable</span>
 
-<span class="sd">from pyaedt.hfss import Hfss</span>
-<span class="sd">with Hfss as hfss:</span>
-<span class="sd">     hfss.modeler.create_box([0, 0, 0], [10, "dim", 10],</span>
-<span class="sd">                             "mybox", "aluminum")</span>
+<span class="sd">Modeler (create a box, assign variables and a material)::</span>
 
+<span class="sd">    from ansys.aedt.core import Hfss</span>
 
+<span class="sd">    with Hfss() as hfss:</span>
+<span class="sd">        hfss.modeler.create_box([0, 0, 0], [10, "dim", 10],</span>
+<span class="sd">                                name="mybox", material="aluminum")</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
@@ -1624,7 +1623,7 @@
             
             <a href="https://github.com/pradyunsg/furo">Furo</a>
             <div class="last-updated">
-              Last updated on 2026/11/25</div>
+              Last updated on 2026/12/29</div>
           </div>
           <div class="right-details">
             

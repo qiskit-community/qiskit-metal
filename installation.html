@@ -731,7 +731,11 @@ qdarkstyle).</p>
 <p class="sd-card-text"><strong>Adds:</strong> HFSS / Q3D renderers, EPR analyses (pyaedt,
 pyEPR-quantum).</p>
 <p class="sd-card-text"><strong>Best for:</strong> Ansys-driven simulation. Requires an Ansys
-AEDT license (typically Windows).</p>
+AEDT license (typically Windows). The pyaedt renderers
+(<code class="docutils literal notranslate"><span class="pre">QHFSSEigenmodePyaedt</span></code>, <code class="docutils literal notranslate"><span class="pre">QHFSSDrivenmodalPyaedt</span></code>,
+<code class="docutils literal notranslate"><span class="pre">QQ3DPyaedt</span></code>) need AEDT 2022.2 or newer; the COM renderers
+(<code class="docutils literal notranslate"><span class="pre">QHFSSRenderer</span></code>, <code class="docutils literal notranslate"><span class="pre">QQ3DRenderer</span></code>) go through pyEPR, not
+pyaedt, and aren’t affected by this.</p>
 </div>
 </div>
 </div>
@@ -1067,7 +1071,7 @@ Click for YouTube Video</a><br><br>
             
             <a href="https://github.com/pradyunsg/furo">Furo</a>
             <div class="last-updated">
-              Last updated on 2026/11/25</div>
+              Last updated on 2026/12/29</div>
           </div>
           <div class="right-details">
             
