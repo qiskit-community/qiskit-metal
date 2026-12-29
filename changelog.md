@@ -10,7 +10,7 @@ The changelog for all releases can be found in the release page: [![Releases](ht
 
 ### Added
 
-- **Substrate permittivity is an option in the Elmer renderer** (#1274). Set it by material name, for example `renderer.options.material_properties.silicon.eps_r = 11.9`. Without it, the ElmerFEM input file is the same as before (silicon is 11.45). Scalar permittivities only.
+- **Solver-neutral materials module (`qiskit_metal.analyses.simulation.materials`) and anisotropic permittivity in `QElmerRenderer`** (#1274, #1276). Adds `Material`, `default_materials()` (`vacuum`, `air`, `silicon`, `sapphire`, `sio2`, `al2o3`), `resolve_material`, `resolve_design_materials`, `materials_provenance`, and `UnresolvedMaterialError`. Builds on #1282's `renderer.options.material_properties.<name>.eps_r` option to support axis-aligned diagonal anisotropic tensors `(eps_x, eps_y, eps_z)` emitted as `Relative Permittivity(3)` in ElmerFEM SIF files (raising `NotImplementedError` on rotated non-identity crystal `axes`), while keeping default silicon/vacuum SIF output byte-identical.
 
 ### Behavior changes
 

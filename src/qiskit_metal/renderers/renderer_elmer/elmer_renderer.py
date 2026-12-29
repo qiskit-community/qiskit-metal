@@ -3,10 +3,17 @@ from typing import Optional, Union
 
 import pandas as pd
 
+from collections.abc import Mapping
+
 from qiskit_metal import Dict
+from qiskit_metal.analyses.simulation.materials import (
+    Material,
+    UnresolvedMaterialError,
+    resolve_material,
+)
 from qiskit_metal.renderers.renderer_base import QRendererAnalysis
 from qiskit_metal.renderers.renderer_elmer.elmer_configs import (
-    materials as elmer_materials,
+    material_to_elmer_dict,
 )
 from qiskit_metal.renderers.renderer_elmer.elmer_runner import ElmerRunner
 from qiskit_metal.renderers.renderer_gmsh.gmsh_renderer import QGmshRenderer
@@ -41,9 +48,13 @@ class QElmerRenderer(QRendererAnalysis):
         * postprocessing_file -- Name of ElmerFEM postprocessing output file ending in '.msh'.
         * output_file -- Name of ElmerFEM results output file ending in '.result'.
 
-        * material_properties -- Material properties by material name. The one
-                                 property is `eps_r`, the relative permittivity.
-                                 Defaults to empty: vacuum is 1 and silicon is 11.45.
+        * material_properties -- Material properties by material name. Supports
+                                 `eps_r` (positive scalar or axis-aligned diagonal
+                                 3-tuple `(eps_x, eps_y, eps_z)`), optional
+                                 `conductivity`, and optional `axes` (identity only;
+                                 rotated axes raise `NotImplementedError`).
+                                 Defaults come from `default_materials()` (e.g.
+                                 vacuum=1, silicon=11.45, sapphire=(9.3, 9.3, 11.5)).
                                  Example: `options.material_properties.silicon.eps_r = 11.9`.
 
     QElmerRenderer Default Setup:
@@ -107,8 +118,8 @@ class QElmerRenderer(QRendererAnalysis):
         simulation_input_file="case.sif",
         postprocessing_file="case.msh",
         output_file="case.result",
-        # Per-material overrides, e.g. Dict(silicon=Dict(eps_r=11.9)).
-        # Empty: use the values in elmer_configs.materials.
+        # Per-material overrides, e.g. Dict(silicon=Dict(eps_r=11.9)) or
+        # Dict(sapphire=Dict(eps_r=(9.3, 9.3, 11.5))). Empty uses default_materials().
         material_properties=Dict(),
     )
 
@@ -498,47 +509,76 @@ class QElmerRenderer(QRendererAnalysis):
                 groups.setdefault(str(material).strip(), {}).update(bodies)
         return groups
 
+    def _layer_material_row(self, name: str) -> dict | None:
+        """Return optional property columns for ``name`` from the layer stack."""
+        ls = getattr(self.design, "ls", None)
+        ls_df = getattr(ls, "ls_df", None) if ls is not None else None
+        if ls_df is None or ls_df.empty or "material" not in ls_df.columns:
+            return None
+        for _, row in ls_df.iterrows():
+            if str(row["material"]).strip().strip("'\"") == name:
+                extra = {}
+                for col in ("eps_r", "conductivity", "axes"):
+                    if col in row.index:
+                        extra[col] = row[col]
+                return extra or None
+        return None
+
     def _material_properties(self, name: str) -> dict:
         """ElmerFEM properties of one material.
+
+        Resolves properties in precedence order:
+        ``options.material_properties.<name>`` > optional layer-stack columns >
+        :func:`~qiskit_metal.analyses.simulation.materials.default_materials`.
 
         Args:
             name (str): Material name.
 
         Raises:
-            ValueError: If an option isn't supported, or the material has no
-                        relative permittivity.
+            ValueError: If an option isn't supported, an ``eps_r`` value is not
+                        a positive finite scalar or 3-tuple, or the material has
+                        no relative permittivity.
+            NotImplementedError: If an anisotropic material specifies rotated
+                        (non-identity) principal ``axes``.
 
         Returns:
             dict: Keys and values of the `Material` section of the SIF.
         """
-        properties = dict(elmer_materials.get(name, {}))
-        overrides = self._options["material_properties"].get(name, {})
-
-        unknown = set(overrides) - {"eps_r"}
-        if unknown:
-            raise ValueError(
-                f"material_properties.{name} has unsupported option(s) "
-                f"{sorted(unknown)}. The Elmer renderer supports only 'eps_r'."
-            )
-        if "eps_r" in overrides:
-            eps_r = overrides["eps_r"]
-            try:
-                valid = 0 < float(eps_r) < float("inf")
-            except (TypeError, ValueError):
-                valid = False
-            if not valid:
+        override = self._options["material_properties"].get(name)
+        overrides: dict | None = None
+        if override is not None:
+            if isinstance(override, Material):
+                overrides = {name: override}
+            elif isinstance(override, Mapping):
+                unknown = set(override) - {"eps_r", "conductivity", "axes"}
+                if unknown:
+                    raise ValueError(
+                        f"material_properties.{name} has unsupported option(s) "
+                        f"{sorted(unknown)}. The Elmer renderer supports "
+                        "'eps_r', 'conductivity', and 'axes'."
+                    )
+                if override:
+                    overrides = {name: override}
+            else:
                 raise ValueError(
-                    f"material_properties.{name}.eps_r must be a positive number, "
-                    f"got {eps_r!r}."
+                    f"material_properties.{name} must be a mapping or Material, "
+                    f"got {type(override).__name__}."
                 )
-            properties["Relative Permittivity"] = eps_r
 
-        if "Relative Permittivity" not in properties:
-            raise ValueError(
+        layer_row = self._layer_material_row(name)
+        try:
+            mat = resolve_material(
+                name,
+                overrides=overrides,
+                layer_row=layer_row,
+            )
+        except UnresolvedMaterialError as exc:
+            raise UnresolvedMaterialError(
                 f"No relative permittivity for material '{name}'. Set it with "
                 f"renderer.options.material_properties['{name}'] = dict(eps_r=...)."
-            )
-        return properties
+            ) from exc
+
+        return material_to_elmer_dict(mat)
 
     def _load_materials(self, setup: dict) -> tuple[list[str], list[int]]:
         """Adds the materials that the mesh needs to the simulation.

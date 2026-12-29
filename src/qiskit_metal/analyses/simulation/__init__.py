@@ -24,3 +24,23 @@ from qiskit_metal import config
 from qiskit_metal.analyses.simulation.lumped_elements import LumpedElementsSim
 from qiskit_metal.analyses.simulation.eigenmode import EigenmodeSim
 from qiskit_metal.analyses.simulation.scattering_impedance import ScatteringImpedanceSim
+from qiskit_metal.analyses.simulation.materials import (
+    Material,
+    UnresolvedMaterialError,
+    default_materials,
+    materials_provenance,
+    resolve_design_materials,
+    resolve_material,
+)
+
+__all__ = [
+    "EigenmodeSim",
+    "LumpedElementsSim",
+    "Material",
+    "ScatteringImpedanceSim",
+    "UnresolvedMaterialError",
+    "default_materials",
+    "materials_provenance",
+    "resolve_design_materials",
+    "resolve_material",
+]
