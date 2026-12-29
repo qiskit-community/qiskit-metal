@@ -399,7 +399,8 @@ class TestRenderers(unittest.TestCase):
         renderer = QElmerRenderer(design)
         options = renderer.default_options
 
-        self.assertEqual(len(options), 6)
+        self.assertEqual(len(options), 7)
+        self.assertEqual(options["material_properties"], {})
         self.assertEqual(options["simulation_type"], "steady_3D")
         self.assertEqual(options["simulation_dir"], "./simdata")
         self.assertEqual(options["mesh_file"], "out.msh")
