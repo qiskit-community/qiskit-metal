@@ -593,6 +593,9 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.renderers.renderer_base</span><span class="w"> </span><span class="kn">import</span> <span class="n">QRendererAnalysis</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.renderers.renderer_elmer.elmer_configs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">materials</span> <span class="k">as</span> <span class="n">elmer_materials</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.renderers.renderer_elmer.elmer_runner</span><span class="w"> </span><span class="kn">import</span> <span class="n">ElmerRunner</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.renderers.renderer_gmsh.gmsh_renderer</span><span class="w"> </span><span class="kn">import</span> <span class="n">QGmshRenderer</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.toolbox_metal.nets</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -628,6 +631,11 @@
 <span class="sd">        * postprocessing_file -- Name of ElmerFEM postprocessing output file ending in '.msh'.</span>
 <span class="sd">        * output_file -- Name of ElmerFEM results output file ending in '.result'.</span>
 
+<span class="sd">        * material_properties -- Material properties by material name. The one</span>
+<span class="sd">                                 property is `eps_r`, the relative permittivity.</span>
+<span class="sd">                                 Defaults to empty: vacuum is 1 and silicon is 11.45.</span>
+<span class="sd">                                 Example: `options.material_properties.silicon.eps_r = 11.9`.</span>
+
 <span class="sd">    QElmerRenderer Default Setup:</span>
 <span class="sd">        * capacitance -- Default setup for capacitance simulation:</span>
 
@@ -647,6 +655,8 @@
 <span class="sd">        * eigenmode -- Default setup for Eigenmode simulation (to be added in future).</span>
 
 <span class="sd">        * materials -- Materials used in the simulation. Defaults to `["vacuum", "silicon"]`.</span>
+<span class="sd">                       Each dielectric layer uses the material named in the design's</span>
+<span class="sd">                       layer stack; a name missing from this list is added.</span>
 
 <span class="sd">        * constants -- Default constants to be included in the simulation:</span>
 
@@ -687,6 +697,9 @@
         <span class="n">simulation_input_file</span><span class="o">=</span><span class="s2">"case.sif"</span><span class="p">,</span>
         <span class="n">postprocessing_file</span><span class="o">=</span><span class="s2">"case.msh"</span><span class="p">,</span>
         <span class="n">output_file</span><span class="o">=</span><span class="s2">"case.result"</span><span class="p">,</span>
+        <span class="c1"># Per-material overrides, e.g. Dict(silicon=Dict(eps_r=11.9)).</span>
+        <span class="c1"># Empty: use the values in elmer_configs.materials.</span>
+        <span class="n">material_properties</span><span class="o">=</span><span class="n">Dict</span><span class="p">(),</span>
     <span class="p">)</span>
 
     <span class="n">default_setup</span> <span class="o">=</span> <span class="n">Dict</span><span class="p">(</span>
@@ -1049,7 +1062,8 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">solver</span><span class="p">[</span><span class="s2">"capacitance"</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">cap_setup</span><span class="p">)</span>
 
         <span class="c1"># Load materials</span>
-        <span class="n">materials</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">load_materials</span><span class="p">(</span><span class="n">setup</span><span class="p">[</span><span class="s2">"materials"</span><span class="p">])</span>
+        <span class="n">names</span><span class="p">,</span> <span class="n">materials</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_materials</span><span class="p">(</span><span class="n">setup</span><span class="p">)</span>
+        <span class="n">setup</span> <span class="o">=</span> <span class="n">Dict</span><span class="p">(</span><span class="n">setup</span><span class="p">,</span> <span class="n">materials</span><span class="o">=</span><span class="n">names</span><span class="p">)</span>
 
         <span class="c1"># Add equation</span>
         <span class="n">eqn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">add_equation</span><span class="p">(</span><span class="n">equation_name</span><span class="p">,</span> <span class="n">solvers</span><span class="o">=</span><span class="n">solvers</span><span class="p">)</span>
@@ -1076,50 +1090,135 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">write_sif</span><span class="p">()</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_dielectric_groups</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""The dielectric volumes in the mesh, grouped by material name.</span>
+
+<span class="sd">        The name is the `material` of the layer in the design's layer stack.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            dict[str, dict[str, int]]: `{material: {physical group name: tag}}`.</span>
+<span class="sd">        """</span>
+        <span class="n">groups</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">layer</span><span class="p">,</span> <span class="n">ph_geoms</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">gmsh</span><span class="o">.</span><span class="n">physical_groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">layer</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"global"</span><span class="p">,</span> <span class="s2">"chips"</span><span class="p">]:</span>
+                <span class="k">continue</span>
+
+            <span class="n">bodies</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
+                <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">ph_geoms</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="p">(</span><span class="s2">"dielectric"</span> <span class="ow">in</span> <span class="n">k</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="s2">"_sfs"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">k</span><span class="p">)</span>
+            <span class="p">}</span>
+            <span class="k">if</span> <span class="n">bodies</span><span class="p">:</span>
+                <span class="p">(</span><span class="n">material</span><span class="p">,)</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">design</span><span class="o">.</span><span class="n">ls</span><span class="o">.</span><span class="n">get_properties_for_layer_datatype</span><span class="p">(</span>
+                    <span class="p">[</span><span class="s2">"material"</span><span class="p">],</span> <span class="nb">int</span><span class="p">(</span><span class="n">layer</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">groups</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">material</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="p">{})</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">bodies</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">groups</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_material_properties</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""ElmerFEM properties of one material.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name (str): Material name.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If an option isn't supported, or the material has no</span>
+<span class="sd">                        relative permittivity.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            dict: Keys and values of the `Material` section of the SIF.</span>
+<span class="sd">        """</span>
+        <span class="n">properties</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">elmer_materials</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">{}))</span>
+        <span class="n">overrides</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_options</span><span class="p">[</span><span class="s2">"material_properties"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">{})</span>
+
+        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">overrides</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"eps_r"</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"material_properties.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has unsupported option(s) "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. The Elmer renderer supports only 'eps_r'."</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"eps_r"</span> <span class="ow">in</span> <span class="n">overrides</span><span class="p">:</span>
+            <span class="n">eps_r</span> <span class="o">=</span> <span class="n">overrides</span><span class="p">[</span><span class="s2">"eps_r"</span><span class="p">]</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">valid</span> <span class="o">=</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="nb">float</span><span class="p">(</span><span class="n">eps_r</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+                <span class="n">valid</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">valid</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"material_properties.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.eps_r must be a positive number, "</span>
+                    <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="n">eps_r</span><span class="si">!r}</span><span class="s2">."</span>
+                <span class="p">)</span>
+            <span class="n">properties</span><span class="p">[</span><span class="s2">"Relative Permittivity"</span><span class="p">]</span> <span class="o">=</span> <span class="n">eps_r</span>
+
+        <span class="k">if</span> <span class="s2">"Relative Permittivity"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">properties</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"No relative permittivity for material '</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">'. Set it with "</span>
+                <span class="sa">f</span><span class="s2">"renderer.options.material_properties['</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">'] = dict(eps_r=...)."</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">properties</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load_materials</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">setup</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Adds the materials that the mesh needs to the simulation.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            setup (dict): Setup parameters to be used in simulation.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If `material_properties` names a material that isn't in</span>
+<span class="sd">                        the simulation (for example, because of a typo).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            tuple[list[str], list[int]]: Material names, and their ElmerFEM IDs.</span>
+<span class="sd">        """</span>
+        <span class="n">used</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"vacuum"</span><span class="p">,</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">_dielectric_groups</span><span class="p">()]</span>
+        <span class="c1"># Keep the order of the setup, so default input files don't change.</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">setup</span><span class="p">[</span><span class="s2">"materials"</span><span class="p">]</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">used</span><span class="p">]</span>
+        <span class="n">names</span> <span class="o">+=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">used</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">names</span><span class="p">]</span>
+
+        <span class="n">unused</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_options</span><span class="p">[</span><span class="s2">"material_properties"</span><span class="p">])</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">unused</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"material_properties sets </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unused</span><span class="p">)</span><span class="si">}</span><span class="s2">, but this simulation "</span>
+                <span class="sa">f</span><span class="s2">"uses only </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">. Set the material of a layer in the "</span>
+                <span class="s2">"design's layer stack."</span>
+            <span class="p">)</span>
+
+        <span class="c1"># A repeated setup may use other materials: IDs follow this order.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">material</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">names</span><span class="p">,</span> <span class="p">[</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">add_material</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_material_properties</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span>
+        <span class="p">]</span>
+
 <div class="viewcode-block" id="QElmerRenderer.define_bodies">
 <a class="viewcode-back" href="../../../../apidocs/open-source-solvers.html#qiskit_metal.renderers.renderer_elmer.elmer_renderer.QElmerRenderer.define_bodies">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">define_bodies</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">setup</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">equation</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">materials</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">]:</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Assigns bodies to simulation model.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            setup (dict): Setup parameters to be used in simulation.</span>
 <span class="sd">            equation (int): Type of equation for solver.</span>
-<span class="sd">            materials (list[int]): Materials used by bodies in the design.</span>
+<span class="sd">            materials (list[int]): ElmerFEM IDs of `setup["materials"]`, in order.</span>
 
 <span class="sd">        Returns:</span>
-<span class="sd">            list[list]: Information about the bodies in the design.</span>
+<span class="sd">            list[int]: IDs of the bodies in the design.</span>
 <span class="sd">        """</span>
-        <span class="n">bodies</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">material</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">setup</span><span class="p">[</span><span class="s2">"materials"</span><span class="p">]):</span>
-            <span class="k">if</span> <span class="n">material</span> <span class="o">==</span> <span class="s2">"vacuum"</span><span class="p">:</span>
-                <span class="n">bodies</span> <span class="o">+=</span> <span class="p">[</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">add_body</span><span class="p">(</span>
-                        <span class="s2">"vacuum_box"</span><span class="p">,</span>
-                        <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">gmsh</span><span class="o">.</span><span class="n">physical_groups</span><span class="p">[</span><span class="s2">"global"</span><span class="p">][</span><span class="s2">"vacuum_box"</span><span class="p">]],</span>
-                        <span class="n">equation</span><span class="p">,</span>
-                        <span class="n">materials</span><span class="p">[</span><span class="n">i</span><span class="p">],</span>
-                    <span class="p">)</span>
-                <span class="p">]</span>
-            <span class="k">if</span> <span class="n">material</span> <span class="o">==</span> <span class="s2">"silicon"</span><span class="p">:</span>
-                <span class="n">substrate_geoms</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
-                <span class="k">for</span> <span class="n">layer</span><span class="p">,</span> <span class="n">ph_geoms</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">gmsh</span><span class="o">.</span><span class="n">physical_groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                    <span class="k">if</span> <span class="n">layer</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"global"</span><span class="p">,</span> <span class="s2">"chips"</span><span class="p">]:</span>
-                        <span class="k">continue</span>
-
-                    <span class="n">sub</span> <span class="o">=</span> <span class="p">{</span>
-                        <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
-                        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">ph_geoms</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-                        <span class="k">if</span> <span class="p">(</span><span class="s2">"dielectric"</span> <span class="ow">in</span> <span class="n">k</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="s2">"_sfs"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">k</span><span class="p">)</span>
-                    <span class="p">}</span>
-                    <span class="n">substrate_geoms</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">sub</span><span class="p">)</span>
-
-                <span class="n">bodies</span> <span class="o">+=</span> <span class="p">[</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">add_body</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">[</span><span class="n">body</span><span class="p">],</span> <span class="n">equation</span><span class="p">,</span> <span class="n">materials</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-                    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">body</span> <span class="ow">in</span> <span class="n">substrate_geoms</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-                <span class="p">]</span>
-
+        <span class="n">ids</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">setup</span><span class="p">[</span><span class="s2">"materials"</span><span class="p">],</span> <span class="n">materials</span><span class="p">))</span>
+        <span class="n">bodies</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">add_body</span><span class="p">(</span>
+                <span class="s2">"vacuum_box"</span><span class="p">,</span>
+                <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">gmsh</span><span class="o">.</span><span class="n">physical_groups</span><span class="p">[</span><span class="s2">"global"</span><span class="p">][</span><span class="s2">"vacuum_box"</span><span class="p">]],</span>
+                <span class="n">equation</span><span class="p">,</span>
+                <span class="n">ids</span><span class="p">[</span><span class="s2">"vacuum"</span><span class="p">],</span>
+            <span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">material</span><span class="p">,</span> <span class="n">geoms</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dielectric_groups</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">bodies</span> <span class="o">+=</span> <span class="p">[</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_elmer_runner</span><span class="o">.</span><span class="n">add_body</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">[</span><span class="n">body</span><span class="p">],</span> <span class="n">equation</span><span class="p">,</span> <span class="n">ids</span><span class="p">[</span><span class="n">material</span><span class="p">])</span>
+                <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">body</span> <span class="ow">in</span> <span class="n">geoms</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="p">]</span>
         <span class="k">return</span> <span class="n">bodies</span></div>
 
 

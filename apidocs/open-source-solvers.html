@@ -1046,6 +1046,13 @@ off by about 1 % or more (small boxes or thick slabs); use
 <li><p>simulation_input_file – Name of ElmerFEM simulation input file ending in ‘.sif’.</p></li>
 <li><p>postprocessing_file – Name of ElmerFEM postprocessing output file ending in ‘.msh’.</p></li>
 <li><p>output_file – Name of ElmerFEM results output file ending in ‘.result’.</p></li>
+<li><dl class="simple">
+<dt>material_properties – Material properties by material name. The one</dt><dd><p>property is <cite>eps_r</cite>, the relative permittivity.
+Defaults to empty: vacuum is 1 and silicon is 11.45.
+Example: <cite>options.material_properties.silicon.eps_r = 11.9</cite>.</p>
+</dd>
+</dl>
+</li>
 </ul>
 </dd>
 <dt>QElmerRenderer Default Setup:</dt><dd><ul class="simple">
@@ -1066,7 +1073,12 @@ off by about 1 % or more (small boxes or thick slabs); use
 </ul>
 </li>
 <li><p>eigenmode – Default setup for Eigenmode simulation (to be added in future).</p></li>
-<li><p>materials – Materials used in the simulation. Defaults to <cite>[“vacuum”, “silicon”]</cite>.</p></li>
+<li><dl class="simple">
+<dt>materials – Materials used in the simulation. Defaults to <cite>[“vacuum”, “silicon”]</cite>.</dt><dd><p>Each dielectric layer uses the material named in the design’s
+layer stack; a name missing from this list is added.</p>
+</dd>
+</dl>
+</li>
 <li><p>constants – Default constants to be included in the simulation:</p>
 <ul>
 <li><p>Permittivity_of_Vacuum – Defaults to 8.8542e-12 F/m.</p></li>
@@ -1189,21 +1201,21 @@ Defaults to None.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="qiskit_metal.renderers.renderer_elmer.elmer_renderer.QElmerRenderer.define_bodies">
-<span class="sig-name descname"><span class="pre">define_bodies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">setup</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">equation</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">materials</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/qiskit_metal/renderers/renderer_elmer/elmer_renderer.html#QElmerRenderer.define_bodies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qiskit_metal.renderers.renderer_elmer.elmer_renderer.QElmerRenderer.define_bodies" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">define_bodies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">setup</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">equation</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">materials</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/qiskit_metal/renderers/renderer_elmer/elmer_renderer.html#QElmerRenderer.define_bodies"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#qiskit_metal.renderers.renderer_elmer.elmer_renderer.QElmerRenderer.define_bodies" title="Link to this definition">¶</a></dt>
 <dd><p>Assigns bodies to simulation model.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>setup</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a>) – Setup parameters to be used in simulation.</p></li>
 <li><p><strong>equation</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Type of equation for solver.</p></li>
-<li><p><strong>materials</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – Materials used by bodies in the design.</p></li>
+<li><p><strong>materials</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em>) – ElmerFEM IDs of <cite>setup[“materials”]</cite>, in order.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Information about the bodies in the design.</p>
+<dd class="field-even"><p>IDs of the bodies in the design.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>]</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a>]</p>
 </dd>
 </dl>
 </dd></dl>
