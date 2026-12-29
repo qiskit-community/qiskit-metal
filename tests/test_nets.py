@@ -15,9 +15,14 @@ The expected nets are what QElmerRenderer produced before the move (checked
 against the previous code on the same designs, together with the Elmer input
 file it writes). Shapely only; no gmsh."""
 
+import itertools
 import unittest
 
-from qiskit_metal import Dict, designs
+import pandas as pd
+import shapely.geometry as sg
+
+from qiskit_metal import Dict, designs, draw
+from qiskit_metal.qlibrary.core import QComponent
 from qiskit_metal.qlibrary.qubits.transmon_pocket import TransmonPocket
 from qiskit_metal.qlibrary.qubits.transmon_pocket_6 import TransmonPocket6
 from qiskit_metal.qlibrary.terminations.open_to_ground import OpenToGround
@@ -155,6 +160,140 @@ class TestNets(unittest.TestCase):
         self.assertAlmostEqual(z, 0.0)
         with self.assertRaises(ValueError):
             layer_thickness_z(design, 99)
+
+    def test_four_overlapping_strips_out_of_order_form_one_net(self):
+        """Regression test: premature early-exit split a 4-strip chain into 2 nets
+        when listed out of order (e.g. [a, d, b, c] where a-b-c-d overlap)."""
+        strips = {
+            "a": sg.box(0.0, 0.0, 1.0, 0.2),
+            "b": sg.box(0.8, 0.0, 1.8, 0.2),
+            "c": sg.box(1.6, 0.0, 2.6, 0.2),
+            "d": sg.box(2.4, 0.0, 3.4, 0.2),
+        }
+
+        for order in (
+            ("a", "d", "b", "c"),
+            ("d", "a", "c", "b"),
+            *itertools.permutations(("a", "b", "c", "d")),
+        ):
+
+            class _Strips(QComponent):
+                def make(self, _order=order):
+                    self.add_qgeometry(
+                        "poly", {k: strips[k] for k in _order}, layer=1
+                    )
+
+            design = designs.MultiPlanar({}, overwrite_enabled=True)
+            _Strips(design, "S")
+            design.rebuild()
+            nets = nets_for_design(design).as_elmer_dict()
+            self.assertEqual(nets["gnd"], [])
+            floating = {k: set(v) for k, v in nets.items() if k != "gnd"}
+            self.assertEqual(
+                len(floating), 1, msg=f"order={order} split into {floating}"
+            )
+            self.assertEqual(
+                next(iter(floating.values())), {"S_a", "S_b", "S_c", "S_d"}
+            )
+
+
+class _AirbridgeTestComponent(QComponent):
+    """Minimal multi-layer component testing 3D vertical via/airbridge bridging."""
+
+    default_options = dict(bridge=True)
+
+    def make(self):
+        pad_l = draw.rectangle(0.2, 0.2, -0.5, 0.0)
+        pad_r = draw.rectangle(0.2, 0.2, +0.5, 0.0)
+        self.add_qgeometry("poly", {"pad_l": pad_l, "pad_r": pad_r}, layer=1)
+        if self.options.bridge:
+            via_l = draw.rectangle(0.1, 0.1, -0.5, 0.0)
+            via_r = draw.rectangle(0.1, 0.1, +0.5, 0.0)
+            strap = draw.rectangle(1.15, 0.08, 0.0, 0.0)
+            self.add_qgeometry("poly", {"via_l": via_l, "via_r": via_r}, layer=2)
+            self.add_qgeometry("poly", {"strap": strap}, layer=4)
+
+
+class TestVerticalAirbridgeGalvanicNets(unittest.TestCase):
+    def _configure_layers(self, design, *, via_z: str, via_thick: str):
+        base = design.ls.ls_df.copy()
+        extra = pd.DataFrame(
+            [
+                {
+                    "chip_name": "main",
+                    "layer": 2,
+                    "datatype": 0,
+                    "material": "pec",
+                    "thickness": via_thick,
+                    "z_coord": via_z,
+                    "fill": "false",
+                },
+                {
+                    "chip_name": "main",
+                    "layer": 4,
+                    "datatype": 0,
+                    "material": "pec",
+                    "thickness": "2um",
+                    "z_coord": "10um",
+                    "fill": "false",
+                },
+            ]
+        )
+        design.ls.ls_df = pd.concat([base, extra], ignore_index=True)
+
+    def test_overlapping_3d_via_bridges_pads_across_layers(self):
+        design = designs.MultiPlanar({}, overwrite_enabled=True)
+        # Layer 1 is [0, 2um], layer 4 is [10um, 12um], via layer 2 spans [1um, 11um]
+        self._configure_layers(design, via_z="1um", via_thick="10um")
+        _AirbridgeTestComponent(design, "AB1", options=dict(bridge=True))
+        design.rebuild()
+
+        nets = nets_for_design(design, metal_layers=(1, 2, 4))
+        elmer = nets.as_elmer_dict()
+        merged = [
+            names
+            for key, names in elmer.items()
+            if key != "gnd" and "AB1_pad_l" in names
+        ]
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(
+            set(merged[0]),
+            {"AB1_pad_l", "AB1_pad_r", "AB1_via_l", "AB1_via_r", "AB1_strap"},
+        )
+
+    def test_negative_thickness_and_disjoint_layers(self):
+        design = designs.MultiPlanar({}, overwrite_enabled=True)
+        # Negative thickness reaching z=0 from above ([0, 10um])
+        self._configure_layers(design, via_z="10um", via_thick="-10um")
+        _AirbridgeTestComponent(design, "AB_neg", options=dict(bridge=True))
+        design.rebuild()
+        nets = nets_for_design(design, metal_layers=(1, 2, 4))
+        merged = [
+            names
+            for key, names in nets.as_elmer_dict().items()
+            if key != "gnd" and "AB_neg_pad_l" in names
+        ]
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(
+            set(merged[0]),
+            {
+                "AB_neg_pad_l",
+                "AB_neg_pad_r",
+                "AB_neg_via_l",
+                "AB_neg_via_r",
+                "AB_neg_strap",
+            },
+        )
+
+        # Without the bridge, pad_l and pad_r remain separate nets
+        design2 = designs.MultiPlanar({}, overwrite_enabled=True)
+        self._configure_layers(design2, via_z="10um", via_thick="-10um")
+        _AirbridgeTestComponent(design2, "AB_sep", options=dict(bridge=False))
+        design2.rebuild()
+        nets2 = nets_for_design(design2, metal_layers=(1, 2, 4))
+        for key, names in nets2.as_elmer_dict().items():
+            if key != "gnd" and "AB_sep_pad_l" in names:
+                self.assertNotIn("AB_sep_pad_r", names)
 
 
 if __name__ == "__main__":
