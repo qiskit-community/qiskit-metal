@@ -94,11 +94,11 @@ Build the docs
 
 .. code-block:: sh
 
-   uv run --python 3.12 --group docs sphinx-build -b html docs docs/_build/html
+   uv run --python 3.13 --group docs sphinx-build -b html docs docs/_build/html
 
 Open ``docs/_build/html/index.html``. Notebooks are not executed during the build;
 the docs show their stored outputs. Set ``QISKIT_DOCS_BUILD_TUTORIALS`` to execute
-them. The CI docs job runs ``tox -e docs`` (Python 3.12, lite install); for live
+them. The CI docs job runs ``tox -e docs`` (Python 3.13, lite install); for live
 rebuilding while you edit, use ``tox -e docs-autobuild``.
 
 The component gallery, its images and the component catalog are generated at build

@@ -115,6 +115,12 @@
 [tool.uv]
     environments = [ "python_full_version >= '3.11.5'" ]
 
+# The docs toolchain needs Python 3.13+: docutils >= 0.23.1 (security fixes)
+# needs Sphinx >= 9.2, which needs Python 3.13. The package itself still
+# supports 3.11; only `docs` builds need the newer Python.
+[tool.uv.dependency-groups]
+    docs = { requires-python = ">=3.13" }
+
 # Accounting for old package name
 [tool.uv.build-backend]
     module-name = "qiskit_metal"
@@ -131,6 +137,8 @@
         "numpydoc>=1.5.0",
         "qiskit-sphinx-theme>=2.0.0",
         "sphinx>=8.0",
+        # < 0.23.1: TeX injection (LaTeX writer) and XSS (HTML writer).
+        "docutils>=0.23.1",
         "sphinx-intl>=2.1.0",
         "sphinx-design>=0.6.0",
         "sphinx-autobuild>=2024.10.3",
@@ -272,7 +280,7 @@
 
 [tool.tox.env.docs]
     description = "Build the documentation using sphinx"
-    base_python = [ "py3.12" ]
+    base_python = [ "py3.13" ]
     pass_env = [ "DOCS_FROM_MASTER", "QISKIT_DOCS_BUILD_TUTORIALS" ]
     # Lite install only. The heavy backends (PySide6, pyaedt, pyEPR,
     # gmsh) are mocked via ``autodoc_mock_imports`` in
@@ -305,7 +313,7 @@
 
 [tool.tox.env.docs-autobuild]
     description = "Build the documentation using sphinx"
-    base_python = [ "py3.12" ]
+    base_python = [ "py3.13" ]
     pass_env = [ "DOCS_FROM_MASTER", "QISKIT_DOCS_BUILD_TUTORIALS" ]
     dependency_groups = [ "docs" ]
     commands = [
@@ -324,7 +332,7 @@
 
 [tool.tox.env.gettext]
     description = "Build the documentation using sphinx"
-    base_python = [ "py3.12" ]
+    base_python = [ "py3.13" ]
     dependency_groups = [ "docs" ]
     commands = [
         [
