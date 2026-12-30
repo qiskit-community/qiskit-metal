@@ -3016,6 +3016,16 @@
 
         <span class="k">return</span> <span class="n">all_gds</span>
 
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_element_datatype</span><span class="p">(</span><span class="n">qgeometry_element</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Resolve per-element GDSII datatype override (#982) or fall back to *default*."""</span>
+        <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"gds_datatype"</span><span class="p">,</span> <span class="s2">"datatype"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">qgeometry_element</span><span class="p">:</span>
+                <span class="n">val</span> <span class="o">=</span> <span class="n">qgeometry_element</span><span class="p">[</span><span class="n">col</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">val</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">val</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span> <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">val</span><span class="p">)):</span>
+                    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">val</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">default</span><span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_qgeometry_to_gds</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">qgeometry_element</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="n">gdstk</span><span class="o">.</span><span class="n">Polygon</span><span class="p">,</span> <span class="n">gdstk</span><span class="o">.</span><span class="n">FlexPath</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
@@ -3054,11 +3064,12 @@
         <span class="n">layer_num</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">qgeometry_element</span><span class="o">.</span><span class="n">layer</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">geom</span><span class="p">,</span> <span class="n">shapely</span><span class="o">.</span><span class="n">geometry</span><span class="o">.</span><span class="n">Polygon</span><span class="p">):</span>
+            <span class="n">poly_datatype</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_element_datatype</span><span class="p">(</span><span class="n">qgeometry_element</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
             <span class="n">exterior_coords</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">geom</span><span class="o">.</span><span class="n">exterior</span><span class="o">.</span><span class="n">coords</span><span class="p">)</span>
             <span class="n">exterior_poly</span> <span class="o">=</span> <span class="n">gdstk</span><span class="o">.</span><span class="n">Polygon</span><span class="p">(</span>
                 <span class="n">exterior_coords</span><span class="p">,</span>
                 <span class="n">layer</span><span class="o">=</span><span class="n">layer_num</span><span class="p">,</span>
-                <span class="n">datatype</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+                <span class="n">datatype</span><span class="o">=</span><span class="n">poly_datatype</span><span class="p">,</span>
             <span class="p">)</span>
 
             <span class="c1"># Handle holes</span>
@@ -3067,14 +3078,16 @@
                 <span class="k">for</span> <span class="n">hole</span> <span class="ow">in</span> <span class="n">geom</span><span class="o">.</span><span class="n">interiors</span><span class="p">:</span>
                     <span class="n">hole_coords</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">hole</span><span class="o">.</span><span class="n">coords</span><span class="p">)</span>
                     <span class="n">holes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                        <span class="n">gdstk</span><span class="o">.</span><span class="n">Polygon</span><span class="p">(</span><span class="n">hole_coords</span><span class="p">,</span> <span class="n">layer</span><span class="o">=</span><span class="n">layer_num</span><span class="p">,</span> <span class="n">datatype</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+                        <span class="n">gdstk</span><span class="o">.</span><span class="n">Polygon</span><span class="p">(</span>
+                            <span class="n">hole_coords</span><span class="p">,</span> <span class="n">layer</span><span class="o">=</span><span class="n">layer_num</span><span class="p">,</span> <span class="n">datatype</span><span class="o">=</span><span class="n">poly_datatype</span>
+                        <span class="p">)</span>
                     <span class="p">)</span>
                 <span class="n">result</span> <span class="o">=</span> <span class="n">gdstk</span><span class="o">.</span><span class="n">boolean</span><span class="p">(</span>
                     <span class="p">[</span><span class="n">exterior_poly</span><span class="p">],</span>
                     <span class="n">holes</span><span class="p">,</span>
                     <span class="s2">"not"</span><span class="p">,</span>
                     <span class="n">layer</span><span class="o">=</span><span class="n">layer_num</span><span class="p">,</span>
-                    <span class="n">datatype</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+                    <span class="n">datatype</span><span class="o">=</span><span class="n">poly_datatype</span><span class="p">,</span>
                     <span class="n">precision</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">precision</span><span class="p">),</span>
                 <span class="p">)</span>
                 <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
@@ -3085,6 +3098,7 @@
             <span class="k">return</span> <span class="n">exterior_poly</span>
 
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">geom</span><span class="p">,</span> <span class="n">shapely</span><span class="o">.</span><span class="n">geometry</span><span class="o">.</span><span class="n">LineString</span><span class="p">):</span>
+            <span class="n">path_datatype</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_element_datatype</span><span class="p">(</span><span class="n">qgeometry_element</span><span class="p">,</span> <span class="mi">11</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">qgeometry_element</span><span class="o">.</span><span class="n">width</span><span class="p">):</span>
                 <span class="n">use_width</span> <span class="o">=</span> <span class="n">qgeometry_element</span><span class="o">.</span><span class="n">width</span>
             <span class="k">else</span><span class="p">:</span>
@@ -3110,7 +3124,7 @@
                         <span class="nb">list</span><span class="p">(</span><span class="n">geom</span><span class="o">.</span><span class="n">coords</span><span class="p">),</span>
                         <span class="n">use_width</span><span class="p">,</span>
                         <span class="n">layer</span><span class="o">=</span><span class="n">layer_num</span><span class="p">,</span>
-                        <span class="n">datatype</span><span class="o">=</span><span class="mi">11</span><span class="p">,</span>
+                        <span class="n">datatype</span><span class="o">=</span><span class="n">path_datatype</span><span class="p">,</span>
                         <span class="n">tolerance</span><span class="o">=</span><span class="n">tolerance</span><span class="p">,</span>
                     <span class="p">)</span>
 
@@ -3119,7 +3133,7 @@
                         <span class="nb">list</span><span class="p">(</span><span class="n">geom</span><span class="o">.</span><span class="n">coords</span><span class="p">),</span>
                         <span class="n">use_width</span><span class="p">,</span>
                         <span class="n">layer</span><span class="o">=</span><span class="n">layer_num</span><span class="p">,</span>
-                        <span class="n">datatype</span><span class="o">=</span><span class="mi">11</span><span class="p">,</span>
+                        <span class="n">datatype</span><span class="o">=</span><span class="n">path_datatype</span><span class="p">,</span>
                         <span class="n">joins</span><span class="o">=</span><span class="n">corners</span><span class="p">,</span>
                         <span class="n">bend_radius</span><span class="o">=</span><span class="n">qgeometry_element</span><span class="o">.</span><span class="n">fillet</span><span class="p">,</span>
                         <span class="n">tolerance</span><span class="o">=</span><span class="n">tolerance</span><span class="p">,</span>
