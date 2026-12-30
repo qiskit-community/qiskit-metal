@@ -6,7 +6,7 @@ For the offical user-facing changelog for a particular release can be found in t
 
 The changelog for all releases can be found in the release page: [![Releases](https://img.shields.io/github/release/Qiskit/qiskit-metal.svg?style=popout-square)](https://github.com/Qiskit/qiskit-metal/releases)
 
-## Unreleased
+## Quantum Metal v0.11.0 (Elmer substrates, pyaedt ≥ 1.0.1)
 
 ### Added
 
@@ -25,6 +25,10 @@ The changelog for all releases can be found in the release page: [![Releases](ht
 - **`QQ3DPyaedt.get_capacitance_all_passes()` raised `AttributeError: 'dict' object has no attribute 'iloc'`.** It read pyaedt's `full_matrix_mag_phase[0]` as a DataFrame, but pyaedt (0.21 and 1.x alike) returns it as `{expression: ndarray}`. It now reads each expression per pass with `SolutionData.get_expression_data()`, and each frequency gets its own list. A new test runs the method on pyaedt's own `SolutionData`. Checked in AEDT 2026.1 with the Q3D multiplanar tutorial on Python 3.12 and pyaedt 1.7: three per-pass matrices, and the last pass matches AEDT's `LastAdaptive` solution.
 - **`QQ3DPyaedt.analyze_setup()` returned `None`.** It now returns pyaedt's result, as the HFSS renderers do, and `False` when Q3D can't identify the nets.
 - **Docstrings in the pyaedt renderers** used pyaedt 0.x paths (`from pyaedt.hfss import Hfss`, `pyaedt.modules.SolveSetup.SetupHFSS`, ...); they now use `ansys.aedt.core`.
+
+### Docs build
+
+- **Python 3.13 and docutils ≥ 0.23.1** (#1281), which fixes two security advisories. The package itself still supports Python 3.11 and later.
 
 ## Quantum Metal v0.10.2 (pyaedt 1.x renderers)
 
