@@ -230,9 +230,10 @@ py3.11 and 3.14 on macos/windows) + `lint` + `env-consistency` + `coverage` +
 `tests-lite` (including notebook-execute) + `tests-deps-pandas3` /
 `tests-deps-lowest` (dependency bounds outside `uv.lock`).
 
-## Status snapshot (as of v0.11.0, December 2026)
+## Status snapshot (as of v0.11.1, December 2026)
 
-- Latest release: **v0.11.0** (December 2026) — Elmer substrate permittivity
+- Latest release: **v0.11.1** (December 2026) — build only: pax sdist (#1289).
+  v0.11.0: Elmer substrate permittivity
   option (#1274), net-splitting fix (#1277), pyaedt ≥ 1.0.1 required (#1275).
   v0.10.2: pyaedt renderers work on
   pyaedt 1.x / Python 3.14 (#1272). v0.10.1 added the component catalog,
