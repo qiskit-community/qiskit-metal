@@ -34,12 +34,17 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # optional but nice to pin
-          version: "0.9.24"
+          # Must be recent: uv 0.9 cannot unpack the pax sdist to build
+          # the wheel from it.
+          version: "0.14.0"
           enable-cache: true
 
       - name: Build distributions
         run: uv build
+
+      # PyPI will reject sdists that use GNU tar headers.
+      - name: Check that the sdist uses pax tar headers
+        run: python3 scripts/check_sdist_format.py dist/*.tar.gz
 
       - name: Install additional dependencies for testing
         run: |

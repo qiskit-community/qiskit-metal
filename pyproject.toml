@@ -107,7 +107,9 @@
         ]
 
 [build-system]
-    requires      = [ "uv_build>=0.9.23,<0.10.0" ]
+    # uv_build >= 0.13 writes the sdist in pax tar format, which PyPI will
+    # require. Older versions write GNU format.
+    requires      = [ "uv_build>=0.13.0,<0.15.0" ]
     build-backend = "uv_build"
 
 # The lock covers Python 3.11.5+: soupsieve 3.x/4.x (docs and jupyter groups only)

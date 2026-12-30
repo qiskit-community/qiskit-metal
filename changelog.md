@@ -6,6 +6,12 @@ For the offical user-facing changelog for a particular release can be found in t
 
 The changelog for all releases can be found in the release page: [![Releases](https://img.shields.io/github/release/Qiskit/qiskit-metal.svg?style=popout-square)](https://github.com/Qiskit/qiskit-metal/releases)
 
+## Unreleased
+
+### Build
+
+- **The source distribution now uses the pax tar format**, which PyPI will require for new uploads. The build needs `uv_build >= 0.13`, and the release workflow checks the format before uploading. The installed package is unchanged. To build from the source distribution with uv, use uv 0.11 or newer; pip works as before.
+
 ## Quantum Metal v0.11.0 (Elmer substrates, pyaedt ≥ 1.0.1)
 
 ### Added
