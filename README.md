@@ -29,7 +29,7 @@
   <a href="https://qiskit-community.github.io/qiskit-metal/orchestration.html"><b>Scripting and agent use</b></a>
 </p>
 
-**What's new** (v0.9.0 to v0.10.2, see the [release notes](https://github.com/qiskit-community/qiskit-metal/releases)):
+**What's new** (v0.9.0 to v0.11.1, see the [release notes](https://github.com/qiskit-community/qiskit-metal/releases)):
 
 - **Open-source simulation:** a gmsh + scikit-fem Maxwell solver (`qiskit_metal.analyses.fem`) and tutorials 4.41–4.46 on package modes and qubit couplings, with no Ansys license.
 - **Design-rule checks:** `validate(design)` with shape rules and waivers; a GDS layer-properties file and starter rule deck for [KLayout](https://qiskit-community.github.io/qiskit-metal/klayout.html).

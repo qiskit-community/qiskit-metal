@@ -10,7 +10,24 @@ The changelog for all releases can be found in the release page: [![Releases](ht
 
 ### Added
 
-- **Solver-neutral materials module (`qiskit_metal.analyses.simulation.materials`) and anisotropic permittivity in `QElmerRenderer`** (#1274, #1276). Adds `Material`, `default_materials()` (`vacuum`, `air`, `silicon`, `sapphire`, `sio2`, `al2o3`), `resolve_material`, `resolve_design_materials`, `materials_provenance`, and `UnresolvedMaterialError`. Builds on #1282's `renderer.options.material_properties.<name>.eps_r` option to support axis-aligned diagonal anisotropic tensors `(eps_x, eps_y, eps_z)` emitted as `Relative Permittivity(3)` in ElmerFEM SIF files (raising `NotImplementedError` on rotated non-identity crystal `axes`), while keeping default silicon/vacuum SIF output byte-identical.
+- **Materials module and anisotropic permittivity in the Elmer renderer** (#1276, by @midhatn). `qiskit_metal.analyses.simulation.materials` has `Material`, `default_materials()` (vacuum, air, silicon, sapphire, SiO2 and Al2O3) and functions to resolve a design's materials. `eps_r` in `renderer.options.material_properties.<name>` can now also be three values, `(eps_x, eps_y, eps_z)`, for a crystal aligned with the design axes. Rotated crystal axes raise `NotImplementedError`. The default ElmerFEM input is the same as before, and edits to `elmer_configs.materials` still apply.
+
+### Behavior changes
+
+- **Materials in `default_materials()` no longer need a permittivity option in the Elmer renderer** (#1276). A sapphire layer, for example, now uses `(9.3, 9.3, 11.5)`; in v0.11.0 it raised an error until you set `eps_r`. Check that the default suits your substrate.
+
+## Quantum Metal v0.11.1 (pax source distribution)
+
+### Build
+
+- **The source distribution now uses the pax tar format**, which PyPI will require for new uploads. The build needs `uv_build >= 0.13`, and the release workflow checks the format before uploading. The installed package is unchanged. To build from the source distribution with uv, use uv 0.11 or newer; pip works as before.
+
+## Quantum Metal v0.11.0 (Elmer substrates, pyaedt ≥ 1.0.1)
+
+### Added
+
+- **Substrate permittivity is an option in the Elmer renderer** (#1274). Set it by material name, for example `renderer.options.material_properties.silicon.eps_r = 11.9`. Without it, the ElmerFEM input file is the same as before (silicon is 11.45). Scalar permittivities only.
+- **GDS datatype per shape** (#1285, by @midhatn; requested in #982 by @maxhant). Pass `datatype=` to `add_qgeometry` to set the GDSII datatype of a polygon or path, for example `self.add_qgeometry("poly", {"pad": pad}, layer=1, datatype=42)`. Shapes without it keep the defaults (10 for polygons, 11 for paths). On a negative mask the metal is merged into one shape, so the datatypes don't apply there.
 
 ### Behavior changes
 
@@ -20,9 +37,15 @@ The changelog for all releases can be found in the release page: [![Releases](ht
 
 ### Fixed
 
+- **One piece of connected metal could be split into two nets** (#1277, by @midhatn). It happened when shapes were listed out of order, for example four overlapping strips `[a, d, b, c]`, and it would give a wrong capacitance matrix. Shapes on different layers now also count as touching when their z-ranges overlap, not only when the ends meet, so vias and airbridges connect.
+
 - **`QQ3DPyaedt.get_capacitance_all_passes()` raised `AttributeError: 'dict' object has no attribute 'iloc'`.** It read pyaedt's `full_matrix_mag_phase[0]` as a DataFrame, but pyaedt (0.21 and 1.x alike) returns it as `{expression: ndarray}`. It now reads each expression per pass with `SolutionData.get_expression_data()`, and each frequency gets its own list. A new test runs the method on pyaedt's own `SolutionData`. Checked in AEDT 2026.1 with the Q3D multiplanar tutorial on Python 3.12 and pyaedt 1.7: three per-pass matrices, and the last pass matches AEDT's `LastAdaptive` solution.
 - **`QQ3DPyaedt.analyze_setup()` returned `None`.** It now returns pyaedt's result, as the HFSS renderers do, and `False` when Q3D can't identify the nets.
 - **Docstrings in the pyaedt renderers** used pyaedt 0.x paths (`from pyaedt.hfss import Hfss`, `pyaedt.modules.SolveSetup.SetupHFSS`, ...); they now use `ansys.aedt.core`.
+
+### Docs build
+
+- **Python 3.13 and docutils ≥ 0.23.1** (#1281), which fixes two security advisories. The package itself still supports Python 3.11 and later.
 
 ## Quantum Metal v0.10.2 (pyaedt 1.x renderers)
 
