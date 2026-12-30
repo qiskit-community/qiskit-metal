@@ -41,9 +41,12 @@ QISKIT_METAL_HEADLESS=1 uv run pytest tests/
 uv run scripts/check_env_consistency.py
 # Run lint
 uvx ruff check src
+# Check the sdist format
+uv build --sdist --out-dir /tmp/qm-sdist
+python3 scripts/check_sdist_format.py /tmp/qm-sdist/*.tar.gz
 ```
 
-All four must be clean. If any is red, fix before tagging.
+All five must be clean. If any is red, fix before tagging.
 
 ### 2. Decide the version
 
@@ -103,6 +106,9 @@ This fires `release.yml` which:
 
 - `uv build` → produces `quantum-metal-X.Y.Z-py3-none-any.whl`
   and `.tar.gz`
+- `scripts/check_sdist_format.py` checks that the sdist uses pax tar
+  headers, which PyPI will require (needs `uv_build >= 0.13`, and uv 0.11
+  or newer to build the wheel from it)
 - `twine check` validates them
 - Imports the wheel + sdist in isolation as a smoke test
 - `uv publish` to PyPI via OIDC
