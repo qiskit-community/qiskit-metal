@@ -587,12 +587,22 @@
         <article role="main" id="furo-main-content">
           <h1>Source code for qiskit_metal.renderers.renderer_elmer.elmer_renderer</h1><div class="highlight"><pre>
 <span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.analyses.simulation.materials</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Material</span><span class="p">,</span>
+    <span class="n">UnresolvedMaterialError</span><span class="p">,</span>
+    <span class="n">default_materials</span><span class="p">,</span>
+    <span class="n">resolve_material</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.renderers.renderer_base</span><span class="w"> </span><span class="kn">import</span> <span class="n">QRendererAnalysis</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.renderers.renderer_elmer.elmer_configs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">material_to_elmer_dict</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.renderers.renderer_elmer.elmer_configs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">materials</span> <span class="k">as</span> <span class="n">elmer_materials</span><span class="p">,</span>
 <span class="p">)</span>
@@ -631,9 +641,13 @@
 <span class="sd">        * postprocessing_file -- Name of ElmerFEM postprocessing output file ending in '.msh'.</span>
 <span class="sd">        * output_file -- Name of ElmerFEM results output file ending in '.result'.</span>
 
-<span class="sd">        * material_properties -- Material properties by material name. The one</span>
-<span class="sd">                                 property is `eps_r`, the relative permittivity.</span>
-<span class="sd">                                 Defaults to empty: vacuum is 1 and silicon is 11.45.</span>
+<span class="sd">        * material_properties -- Material properties by material name. Supports</span>
+<span class="sd">                                 `eps_r` (positive scalar or axis-aligned diagonal</span>
+<span class="sd">                                 3-tuple `(eps_x, eps_y, eps_z)`), optional</span>
+<span class="sd">                                 `conductivity`, and optional `axes` (identity only;</span>
+<span class="sd">                                 rotated axes raise `NotImplementedError`).</span>
+<span class="sd">                                 Defaults come from `default_materials()` (e.g.</span>
+<span class="sd">                                 vacuum=1, silicon=11.45, sapphire=(9.3, 9.3, 11.5)).</span>
 <span class="sd">                                 Example: `options.material_properties.silicon.eps_r = 11.9`.</span>
 
 <span class="sd">    QElmerRenderer Default Setup:</span>
@@ -697,8 +711,8 @@
         <span class="n">simulation_input_file</span><span class="o">=</span><span class="s2">"case.sif"</span><span class="p">,</span>
         <span class="n">postprocessing_file</span><span class="o">=</span><span class="s2">"case.msh"</span><span class="p">,</span>
         <span class="n">output_file</span><span class="o">=</span><span class="s2">"case.result"</span><span class="p">,</span>
-        <span class="c1"># Per-material overrides, e.g. Dict(silicon=Dict(eps_r=11.9)).</span>
-        <span class="c1"># Empty: use the values in elmer_configs.materials.</span>
+        <span class="c1"># Per-material overrides, e.g. Dict(silicon=Dict(eps_r=11.9)) or</span>
+        <span class="c1"># Dict(sapphire=Dict(eps_r=(9.3, 9.3, 11.5))). Empty uses default_materials().</span>
         <span class="n">material_properties</span><span class="o">=</span><span class="n">Dict</span><span class="p">(),</span>
     <span class="p">)</span>
 
@@ -1115,47 +1129,85 @@
                 <span class="n">groups</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">material</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="p">{})</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">bodies</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">groups</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_layer_material_row</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return optional property columns for ``name`` from the layer stack."""</span>
+        <span class="n">ls</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">design</span><span class="p">,</span> <span class="s2">"ls"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">ls_df</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">ls</span><span class="p">,</span> <span class="s2">"ls_df"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="n">ls</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">ls_df</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ls_df</span><span class="o">.</span><span class="n">empty</span> <span class="ow">or</span> <span class="s2">"material"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ls_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">ls_df</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"material"</span><span class="p">])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"'</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
+                <span class="n">extra</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"eps_r"</span><span class="p">,</span> <span class="s2">"conductivity"</span><span class="p">,</span> <span class="s2">"axes"</span><span class="p">):</span>
+                    <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">index</span><span class="p">:</span>
+                        <span class="n">extra</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="n">col</span><span class="p">]</span>
+                <span class="k">return</span> <span class="n">extra</span> <span class="ow">or</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_material_properties</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""ElmerFEM properties of one material.</span>
+
+<span class="sd">        Resolves properties in precedence order:</span>
+<span class="sd">        ``options.material_properties.&lt;name&gt;`` &gt; optional layer-stack columns &gt;</span>
+<span class="sd">        the ``materials`` table in ``elmer_configs`` &gt;</span>
+<span class="sd">        :func:`~qiskit_metal.analyses.simulation.materials.default_materials`.</span>
 
 <span class="sd">        Args:</span>
 <span class="sd">            name (str): Material name.</span>
 
 <span class="sd">        Raises:</span>
-<span class="sd">            ValueError: If an option isn't supported, or the material has no</span>
-<span class="sd">                        relative permittivity.</span>
+<span class="sd">            ValueError: If an option isn't supported, an ``eps_r`` value is not</span>
+<span class="sd">                        a positive finite scalar or 3-tuple, or the material has</span>
+<span class="sd">                        no relative permittivity.</span>
+<span class="sd">            NotImplementedError: If an anisotropic material specifies rotated</span>
+<span class="sd">                        (non-identity) principal ``axes``.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            dict: Keys and values of the `Material` section of the SIF.</span>
 <span class="sd">        """</span>
-        <span class="n">properties</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">elmer_materials</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">{}))</span>
-        <span class="n">overrides</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_options</span><span class="p">[</span><span class="s2">"material_properties"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">{})</span>
-
-        <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">overrides</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"eps_r"</span><span class="p">}</span>
-        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"material_properties.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has unsupported option(s) "</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. The Elmer renderer supports only 'eps_r'."</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="s2">"eps_r"</span> <span class="ow">in</span> <span class="n">overrides</span><span class="p">:</span>
-            <span class="n">eps_r</span> <span class="o">=</span> <span class="n">overrides</span><span class="p">[</span><span class="s2">"eps_r"</span><span class="p">]</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">valid</span> <span class="o">=</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="nb">float</span><span class="p">(</span><span class="n">eps_r</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">)</span>
-            <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-                <span class="n">valid</span> <span class="o">=</span> <span class="kc">False</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">valid</span><span class="p">:</span>
+        <span class="n">override</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_options</span><span class="p">[</span><span class="s2">"material_properties"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">overrides</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">override</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">override</span><span class="p">,</span> <span class="n">Material</span><span class="p">):</span>
+                <span class="n">overrides</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">override</span><span class="p">}</span>
+            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">override</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+                <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">override</span><span class="p">)</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"eps_r"</span><span class="p">,</span> <span class="s2">"conductivity"</span><span class="p">,</span> <span class="s2">"axes"</span><span class="p">}</span>
+                <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"material_properties.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has unsupported option(s) "</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2">. The Elmer renderer supports "</span>
+                        <span class="s2">"'eps_r', 'conductivity', and 'axes'."</span>
+                    <span class="p">)</span>
+                <span class="k">if</span> <span class="n">override</span><span class="p">:</span>
+                    <span class="n">overrides</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">override</span><span class="p">}</span>
+            <span class="k">else</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"material_properties.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.eps_r must be a positive number, "</span>
-                    <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="n">eps_r</span><span class="si">!r}</span><span class="s2">."</span>
+                    <span class="sa">f</span><span class="s2">"material_properties.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a mapping or Material, "</span>
+                    <span class="sa">f</span><span class="s2">"got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">override</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">."</span>
                 <span class="p">)</span>
-            <span class="n">properties</span><span class="p">[</span><span class="s2">"Relative Permittivity"</span><span class="p">]</span> <span class="o">=</span> <span class="n">eps_r</span>
 
-        <span class="k">if</span> <span class="s2">"Relative Permittivity"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">properties</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+        <span class="c1"># Entries that users add to or edit in elmer_configs.materials.</span>
+        <span class="n">table</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">elmer_materials</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">{}))</span>
+        <span class="n">defaults</span> <span class="o">=</span> <span class="n">default_materials</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s2">"Relative Permittivity"</span> <span class="ow">in</span> <span class="n">table</span><span class="p">:</span>
+            <span class="n">eps_r</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"Relative Permittivity"</span><span class="p">)</span>
+            <span class="n">defaults</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">Dict</span><span class="p">(</span><span class="n">defaults</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">{}),</span> <span class="n">eps_r</span><span class="o">=</span><span class="n">eps_r</span><span class="p">)</span>
+
+        <span class="n">layer_row</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_layer_material_row</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">mat</span> <span class="o">=</span> <span class="n">resolve_material</span><span class="p">(</span>
+                <span class="n">name</span><span class="p">,</span>
+                <span class="n">overrides</span><span class="o">=</span><span class="n">overrides</span><span class="p">,</span>
+                <span class="n">layer_row</span><span class="o">=</span><span class="n">layer_row</span><span class="p">,</span>
+                <span class="n">defaults</span><span class="o">=</span><span class="n">defaults</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="n">UnresolvedMaterialError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">UnresolvedMaterialError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"No relative permittivity for material '</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">'. Set it with "</span>
                 <span class="sa">f</span><span class="s2">"renderer.options.material_properties['</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">'] = dict(eps_r=...)."</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="n">properties</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">table</span><span class="p">,</span> <span class="o">**</span><span class="n">material_to_elmer_dict</span><span class="p">(</span><span class="n">mat</span><span class="p">)}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_load_materials</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">setup</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""Adds the materials that the mesh needs to the simulation.</span>

@@ -1047,8 +1047,12 @@ off by about 1 % or more (small boxes or thick slabs); use
 <li><p>postprocessing_file – Name of ElmerFEM postprocessing output file ending in ‘.msh’.</p></li>
 <li><p>output_file – Name of ElmerFEM results output file ending in ‘.result’.</p></li>
 <li><dl class="simple">
-<dt>material_properties – Material properties by material name. The one</dt><dd><p>property is <cite>eps_r</cite>, the relative permittivity.
-Defaults to empty: vacuum is 1 and silicon is 11.45.
+<dt>material_properties – Material properties by material name. Supports</dt><dd><p><cite>eps_r</cite> (positive scalar or axis-aligned diagonal
+3-tuple <cite>(eps_x, eps_y, eps_z)</cite>), optional
+<cite>conductivity</cite>, and optional <cite>axes</cite> (identity only;
+rotated axes raise <cite>NotImplementedError</cite>).
+Defaults come from <cite>default_materials()</cite> (e.g.
+vacuum=1, silicon=11.45, sapphire=(9.3, 9.3, 11.5)).
 Example: <cite>options.material_properties.silicon.eps_r = 11.9</cite>.</p>
 </dd>
 </dl>
