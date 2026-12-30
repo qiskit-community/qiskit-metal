@@ -230,9 +230,11 @@ py3.11 and 3.14 on macos/windows) + `lint` + `env-consistency` + `coverage` +
 `tests-lite` (including notebook-execute) + `tests-deps-pandas3` /
 `tests-deps-lowest` (dependency bounds outside `uv.lock`).
 
-## Status snapshot (as of v0.10.2, November 2026)
+## Status snapshot (as of v0.11.0, December 2026)
 
-- Latest release: **v0.10.2** (November 2026) — pyaedt renderers work on
+- Latest release: **v0.11.0** (December 2026) — Elmer substrate permittivity
+  option (#1274), net-splitting fix (#1277), pyaedt ≥ 1.0.1 required (#1275).
+  v0.10.2: pyaedt renderers work on
   pyaedt 1.x / Python 3.14 (#1272). v0.10.1 added the component catalog,
   KLayout tools and `python -m qiskit_metal.watch`. v0.10.0: Python 3.11 minimum,
   analysis and geometry fixes (#1202–#1253), docs overhaul. v0.9.0 added
