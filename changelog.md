@@ -6,6 +6,16 @@ For the offical user-facing changelog for a particular release can be found in t
 
 The changelog for all releases can be found in the release page: [![Releases](https://img.shields.io/github/release/Qiskit/qiskit-metal.svg?style=popout-square)](https://github.com/Qiskit/qiskit-metal/releases)
 
+## Unreleased
+
+### Added
+
+- **Materials module and anisotropic permittivity in the Elmer renderer** (#1276, by @midhatn). `qiskit_metal.analyses.simulation.materials` has `Material`, `default_materials()` (vacuum, air, silicon, sapphire, SiO2 and Al2O3) and functions to resolve a design's materials. `eps_r` in `renderer.options.material_properties.<name>` can now also be three values, `(eps_x, eps_y, eps_z)`, for a crystal aligned with the design axes. Rotated crystal axes raise `NotImplementedError`. The default ElmerFEM input is the same as before, and edits to `elmer_configs.materials` still apply.
+
+### Behavior changes
+
+- **Materials in `default_materials()` no longer need a permittivity option in the Elmer renderer** (#1276). A sapphire layer, for example, now uses `(9.3, 9.3, 11.5)`; in v0.11.0 it raised an error until you set `eps_r`. Check that the default suits your substrate.
+
 ## Quantum Metal v0.11.1 (pax source distribution)
 
 ### Build
