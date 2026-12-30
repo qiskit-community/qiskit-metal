@@ -11,6 +11,7 @@ The changelog for all releases can be found in the release page: [![Releases](ht
 ### Added
 
 - **Substrate permittivity is an option in the Elmer renderer** (#1274). Set it by material name, for example `renderer.options.material_properties.silicon.eps_r = 11.9`. Without it, the ElmerFEM input file is the same as before (silicon is 11.45). Scalar permittivities only.
+- **GDS datatype per shape** (#1285, by @midhatn; requested in #982 by @maxhant). Pass `datatype=` to `add_qgeometry` to set the GDSII datatype of a polygon or path, for example `self.add_qgeometry("poly", {"pad": pad}, layer=1, datatype=42)`. Shapes without it keep the defaults (10 for polygons, 11 for paths). On a negative mask the metal is merged into one shape, so the datatypes don't apply there.
 
 ### Behavior changes
 
