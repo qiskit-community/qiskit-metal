@@ -60,6 +60,7 @@ def material_to_elmer_dict(mat) -> dict:
         )
     return out
 
+
 # Dictionary containing valid ElmerFEM simulation types and dimensions with
 # their correspoding settings (e.g. steady state 3D, transient 2D, etc.).
 simulations = dict(

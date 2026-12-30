@@ -43,7 +43,9 @@ def test_resolve_material_precedence_and_unknown_error():
     assert mat_default.eps_r == pytest.approx(11.45)
     assert mat_default.tan_delta is None
 
-    mat_layer = resolve_material("silicon", layer_row={"eps_r": 11.6, "tan_delta": 1e-6})
+    mat_layer = resolve_material(
+        "silicon", layer_row={"eps_r": 11.6, "tan_delta": 1e-6}
+    )
     assert mat_layer.eps_r == pytest.approx(11.6)
     assert mat_layer.tan_delta == pytest.approx(1e-6)
 

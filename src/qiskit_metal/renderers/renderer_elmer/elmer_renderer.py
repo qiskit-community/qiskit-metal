@@ -1,19 +1,22 @@
 import os
+from collections.abc import Mapping
 from typing import Optional, Union
 
 import pandas as pd
-
-from collections.abc import Mapping
 
 from qiskit_metal import Dict
 from qiskit_metal.analyses.simulation.materials import (
     Material,
     UnresolvedMaterialError,
+    default_materials,
     resolve_material,
 )
 from qiskit_metal.renderers.renderer_base import QRendererAnalysis
 from qiskit_metal.renderers.renderer_elmer.elmer_configs import (
     material_to_elmer_dict,
+)
+from qiskit_metal.renderers.renderer_elmer.elmer_configs import (
+    materials as elmer_materials,
 )
 from qiskit_metal.renderers.renderer_elmer.elmer_runner import ElmerRunner
 from qiskit_metal.renderers.renderer_gmsh.gmsh_renderer import QGmshRenderer
@@ -529,6 +532,7 @@ class QElmerRenderer(QRendererAnalysis):
 
         Resolves properties in precedence order:
         ``options.material_properties.<name>`` > optional layer-stack columns >
+        the ``materials`` table in ``elmer_configs`` >
         :func:`~qiskit_metal.analyses.simulation.materials.default_materials`.
 
         Args:
@@ -565,12 +569,20 @@ class QElmerRenderer(QRendererAnalysis):
                     f"got {type(override).__name__}."
                 )
 
+        # Entries that users add to or edit in elmer_configs.materials.
+        table = dict(elmer_materials.get(name, {}))
+        defaults = default_materials()
+        if "Relative Permittivity" in table:
+            eps_r = table.pop("Relative Permittivity")
+            defaults[name] = Dict(defaults.get(name, {}), eps_r=eps_r)
+
         layer_row = self._layer_material_row(name)
         try:
             mat = resolve_material(
                 name,
                 overrides=overrides,
                 layer_row=layer_row,
+                defaults=defaults,
             )
         except UnresolvedMaterialError as exc:
             raise UnresolvedMaterialError(
@@ -578,7 +590,7 @@ class QElmerRenderer(QRendererAnalysis):
                 f"renderer.options.material_properties['{name}'] = dict(eps_r=...)."
             ) from exc
 
-        return material_to_elmer_dict(mat)
+        return {**table, **material_to_elmer_dict(mat)}
 
     def _load_materials(self, setup: dict) -> tuple[list[str], list[int]]:
         """Adds the materials that the mesh needs to the simulation.

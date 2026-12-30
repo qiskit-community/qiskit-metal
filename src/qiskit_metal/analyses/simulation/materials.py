@@ -61,9 +61,7 @@ def _as_real_float(value: Any, *, field_name: str) -> float:
     try:
         out = float(value)
     except (TypeError, ValueError) as exc:
-        raise ValueError(
-            f"{field_name} must be a real number, got {value!r}."
-        ) from exc
+        raise ValueError(f"{field_name} must be a real number, got {value!r}.") from exc
     if not math.isfinite(out):
         raise ValueError(f"{field_name} must be finite, got {value!r}.")
     return out
@@ -422,7 +420,10 @@ def resolve_design_materials(
                 mat_str = str(row["material"]).strip().strip("'\"")
                 if not mat_str:
                     continue
-                if mat_str.lower() == "pec" and _lookup_entry(overrides, mat_str) is None:
+                if (
+                    mat_str.lower() == "pec"
+                    and _lookup_entry(overrides, mat_str) is None
+                ):
                     continue
                 if mat_str not in ordered_names:
                     ordered_names.append(mat_str)

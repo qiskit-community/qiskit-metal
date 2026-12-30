@@ -24,9 +24,11 @@ import subprocess
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from qiskit_metal import Dict
 from qiskit_metal.designs.design_multiplanar import MultiPlanar
+from qiskit_metal.renderers.renderer_elmer import elmer_configs
 from qiskit_metal.renderers.renderer_elmer.elmer_renderer import QElmerRenderer
 from qiskit_metal.renderers.renderer_elmer.elmer_runner import ElmerRunner
 
@@ -65,9 +67,7 @@ class TestElmerMaterials(unittest.TestCase):
             lines = block.splitlines()
             mat_id = int(lines[0].strip())
             for line in lines[1:]:
-                m_vec = re.match(
-                    r"\s*Relative Permittivity\(3\)\s*=\s*(.+)", line
-                )
+                m_vec = re.match(r"\s*Relative Permittivity\(3\)\s*=\s*(.+)", line)
                 if m_vec:
                     by_id[mat_id] = tuple(float(x) for x in m_vec.group(1).split())
                     break
@@ -113,9 +113,7 @@ class TestElmerMaterials(unittest.TestCase):
 
     def test_anisotropic_override(self):
         self.renderer.options.material_properties.silicon.eps_r = (9.3, 9.3, 11.5)
-        self.assertEqual(
-            self._setup()["dielectric_(layer 3)"], (9.3, 9.3, 11.5)
-        )
+        self.assertEqual(self._setup()["dielectric_(layer 3)"], (9.3, 9.3, 11.5))
 
     def test_rotated_axes_raise_not_implemented(self):
         self._set_substrate("sapphire")
@@ -126,6 +124,22 @@ class TestElmerMaterials(unittest.TestCase):
         )
         with self.assertRaisesRegex(NotImplementedError, "rotated principal axes"):
             self._setup()
+
+    def test_edited_materials_table_is_used(self):
+        self._set_substrate("glass")
+        table = {
+            "silicon": {"Relative Permittivity": 11.9},
+            "glass": {"Relative Permittivity": 4.6, "Density": 2500},
+        }
+        with mock.patch.dict(elmer_configs.materials, table):
+            self.assertEqual(self._setup()["dielectric_(layer 3)"], 4.6)
+            sif = self.renderer._elmer_runner._write_sif_material()
+            self.assertIn("Density = 2500", sif)
+            self._set_substrate("silicon")
+            self.assertEqual(self._setup()["dielectric_(layer 3)"], 11.9)
+            # An option takes precedence over the table.
+            self.renderer.options.material_properties.silicon.eps_r = 12
+            self.assertEqual(self._setup()["dielectric_(layer 3)"], 12.0)
 
     def test_second_setup_uses_the_new_material(self):
         self._setup()
@@ -238,7 +252,9 @@ class TestElmerMaterials(unittest.TestCase):
                     f"Boundary Condition 1\n  Target Boundaries(1) = {b1}\n  Capacitance Body = 1\nEnd\n\n"
                     f"Boundary Condition 2\n  Target Boundaries(1) = {b2}\n  Capacitance Body = 2\nEnd\n"
                 )
-                with open(os.path.join(tmpdir, "case.sif"), "w", encoding="utf-8") as fh:
+                with open(
+                    os.path.join(tmpdir, "case.sif"), "w", encoding="utf-8"
+                ) as fh:
                     fh.write(sif)
                 subprocess.run(
                     ["ElmerSolver", "case.sif"],
@@ -247,7 +263,9 @@ class TestElmerMaterials(unittest.TestCase):
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                 )
-                with open(os.path.join(tmpdir, "capacitance.txt"), encoding="utf-8") as fh:
+                with open(
+                    os.path.join(tmpdir, "capacitance.txt"), encoding="utf-8"
+                ) as fh:
                     row0 = [float(x) for x in fh.readline().split()]
                 # Off-diagonal |C_12| for unit cube capacitor equals eps_0 * eps_ii
                 return abs(row0[1])
