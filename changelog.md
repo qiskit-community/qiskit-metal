@@ -8,17 +8,21 @@ The changelog for all releases can be found in the release page: [![Releases](ht
 
 ## Unreleased
 
+### Wrong results fixed: junction values in the pyaedt HFSS renderers
+
+- **In designs with more than one junction, `QHFSSEigenmodePyaedt` and `QHFSSDrivenmodalPyaedt` could give every junction the Lj and Cj of the first one** (#1290, found and fixed by @joeyyaker). For example, two `TransmonCross` qubits with 10 and 8 nH were both 10 nH in HFSS, without an error or a warning. This affects all versions from 0.1.4 to 0.11.1.
+  - **Who is affected:** designs simulated with these two renderers whose junctions have different `aedt_hfss_inductance` or `aedt_hfss_capacitance` values. Their mode frequencies, and any EPR results based on them, are wrong. Please render and solve them again.
+  - **Who is not:** designs with one junction, or where all junctions have the same values, and designs simulated with `QHFSSRenderer`.
+
 ### Added
 
+- **Parameter sweeps** (#1287, by @midhatn). `BatchSweeper` in `qiskit_metal.analyses.sweep_and_optimize` runs a grid or a sampled set (Latin hypercube, Sobol or random) of component options and returns a DataFrame. Option names are checked first, and a point that fails is recorded without stopping the sweep. Use `max_workers=1` with renderers built on gmsh.
+- **Shared result types for solvers** (#1283, by @midhatn). `Modes`, `Capacitance`, `Network`, `JunctionEPR`, `Provenance` and others, plus a `SolverBackend` protocol for new solvers. No current renderer uses them yet, so existing simulations run as before.
 - **Materials module and anisotropic permittivity in the Elmer renderer** (#1276, by @midhatn). `qiskit_metal.analyses.simulation.materials` has `Material`, `default_materials()` (vacuum, air, silicon, sapphire, SiO2 and Al2O3) and functions to resolve a design's materials. `eps_r` in `renderer.options.material_properties.<name>` can now also be three values, `(eps_x, eps_y, eps_z)`, for a crystal aligned with the design axes. Rotated crystal axes raise `NotImplementedError`. The default ElmerFEM input is the same as before, and edits to `elmer_configs.materials` still apply.
 
 ### Behavior changes
 
 - **Materials in `default_materials()` no longer need a permittivity option in the Elmer renderer** (#1276). A sapphire layer, for example, now uses `(9.3, 9.3, 11.5)`; in v0.11.0 it raised an error until you set `eps_r`. Check that the default suits your substrate.
-
-### Fixed
-
-- **The pyaedt HFSS renderers gave every junction the Lj and Cj of the first junction with the same name.** Two `TransmonCross` qubits with 10 and 8 nH were both 10 nH in HFSS. Each junction now gets its own values.
 
 ## Quantum Metal v0.11.1 (pax source distribution)
 
