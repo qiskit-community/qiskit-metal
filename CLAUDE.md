@@ -230,9 +230,9 @@ py3.11 and 3.14 on macos/windows) + `lint` + `env-consistency` + `coverage` +
 `tests-lite` (including notebook-execute) + `tests-deps-pandas3` /
 `tests-deps-lowest` (dependency bounds outside `uv.lock`).
 
-## Status snapshot (as of v0.11.1, December 2026)
+## Status snapshot (as of v0.11.2, December 2026)
 
-- Latest release: **v0.11.1** (December 2026) — build only: pax sdist (#1289).
+- Latest release: **v0.11.2** (December 2026) — fixes wrong junction Lj/Cj in the pyaedt HFSS renderers (#1290, affects 0.1.4 to 0.11.1); adds materials (#1276), `BatchSweeper` (#1287) and solver result types (#1283).
   v0.11.0: Elmer substrate permittivity
   option (#1274), net-splitting fix (#1277), pyaedt ≥ 1.0.1 required (#1275).
   v0.10.2: pyaedt renderers work on
