@@ -2484,7 +2484,7 @@ wheels = [
 
 [[package]]
 name = "pyepr-quantum"
-version = "1.0.2"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "addict", marker = "python_full_version >= '3.11.5'" },
@@ -2500,9 +2500,9 @@ dependencies = [
     { name = "sympy", marker = "python_full_version >= '3.11.5'" },
     { name = "xarray", marker = "python_full_version >= '3.11.5'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/68/9a/31cc689665461dfdc8a2f390e876c8b6892e23f2a50fca75cc8f9526db54/pyepr_quantum-1.0.2.tar.gz", hash = "sha256:f203e7feab3355aed1a0364298375e657fc849c88489420515707a30ef29b493", size = 141098, upload-time = "2026-09-28T01:26:59.513Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/90/78723e912c4c5d2b096bba348fba2a5b7128f159f35e7f72fdf9da2fb4c3/pyepr_quantum-1.1.0.tar.gz", hash = "sha256:979a0dfd9a2b1fec2ddd7b8c62ed5d6c62a0b14877eac43389d29dd52374e3a8", size = 153319, upload-time = "2026-12-30T00:03:26.745Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/02/ac/8558aa64e9c8d919797f0cacdee363606c087fe6d3c6a57c3a5d4e33451d/pyepr_quantum-1.0.2-py3-none-any.whl", hash = "sha256:db1b880777645e45be46e422c0091436e5fa4100dce2089618422076d2ab3dc0", size = 120540, upload-time = "2026-09-28T01:26:58.258Z" },
+    { url = "https://files.pythonhosted.org/packages/58/dd/96d47d7f3b637aa297729e2a6fba245809e261cfb1672b5528a32e8597c1/pyepr_quantum-1.1.0-py3-none-any.whl", hash = "sha256:1ff855c4e0c760d58d3ebbd49d44c52e2058edb161f0f6daaaa92310c48e8e12", size = 126026, upload-time = "2026-12-30T00:03:25.466Z" },
 ]
 
 [[package]]
@@ -3020,8 +3020,8 @@ requires-dist = [
     { name = "pint", specifier = ">=0.24.4" },
     { name = "pyaedt", marker = "extra == 'ansys'", specifier = ">=1.0.1" },
     { name = "pyaedt", marker = "extra == 'full'", specifier = ">=1.0.1" },
-    { name = "pyepr-quantum", marker = "extra == 'ansys'", specifier = ">=1.0.2" },
-    { name = "pyepr-quantum", marker = "extra == 'full'", specifier = ">=1.0.2" },
+    { name = "pyepr-quantum", marker = "extra == 'ansys'", specifier = ">=1.1.0" },
+    { name = "pyepr-quantum", marker = "extra == 'full'", specifier = ">=1.1.0" },
     { name = "pygments", specifier = ">=2.14.0" },
     { name = "pyside6", marker = "extra == 'full'", specifier = ">=6.8,!=6.12.0" },
     { name = "pyside6", marker = "extra == 'gui'", specifier = ">=6.8,!=6.12.0" },

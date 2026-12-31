@@ -238,8 +238,8 @@ class EPRanalysis(QAnalysis):
         """Run solver-neutral EPR quantization via ``pyEPR.QuantumAnalysis.from_arrays``.
 
         Delegates all EPR numerics to pyEPR without requiring Ansys COM or
-        intermediate pickle files on disk. Requires a pyEPR version providing
-        ``QuantumAnalysis.from_arrays`` (see ``zlatko-minev/pyEPR#217``).
+        intermediate pickle files on disk. Requires ``pyEPR-quantum>=1.1.0``
+        providing ``QuantumAnalysis.from_arrays``.
         """
         import inspect
         import numpy as np
@@ -248,15 +248,15 @@ class EPRanalysis(QAnalysis):
             import pyEPR as epr
         except ImportError as exc:
             raise ImportError(
-                "EPRanalysis.run_from_arrays requires pyEPR-quantum. "
-                "Install with: pip install 'quantum-metal[epr]'"
+                "EPRanalysis.run_from_arrays requires pyEPR-quantum>=1.1.0. "
+                "Install with: pip install 'pyEPR-quantum>=1.1.0' (or 'quantum-metal[ansys]')."
             ) from exc
 
         from_arrays = getattr(epr.QuantumAnalysis, "from_arrays", None)
         if from_arrays is None:
             raise ImportError(
-                "EPRanalysis.run_from_arrays requires a version of pyEPR-quantum "
-                "providing QuantumAnalysis.from_arrays (zlatko-minev/pyEPR#217). "
+                "EPRanalysis.run_from_arrays requires pyEPR-quantum>=1.1.0 "
+                "providing QuantumAnalysis.from_arrays. "
                 "Please upgrade pyEPR-quantum."
             )
 

@@ -28,7 +28,9 @@ def _install_fake_pyepr(monkeypatch, *, with_from_arrays: bool):
         def __init__(self):
             self.results = {"0": {"f_ND": np.array([5000.0, 7000.0])}}
 
-        def analyze_variation(self, variation="0", cos_trunc=8, fock_trunc=7, print_result=False):
+        def analyze_variation(
+            self, variation="0", cos_trunc=8, fock_trunc=7, print_result=False
+        ):
             return self.results[variation]
 
         def analyze_all_variations(self, cos_trunc=8, fock_trunc=7, print_result=False):
@@ -78,7 +80,9 @@ def test_run_from_arrays_delegates_directly_to_pyepr(monkeypatch):
     }
 
 
-def test_run_from_arrays_requires_pyepr_from_arrays_without_pickle_fallback(monkeypatch):
+def test_run_from_arrays_requires_pyepr_from_arrays_without_pickle_fallback(
+    monkeypatch,
+):
     _install_fake_pyepr(monkeypatch, with_from_arrays=False)
     epr_an = EPRanalysis()
 
