@@ -1231,11 +1231,8 @@
                     <span class="n">impedance</span><span class="o">=</span><span class="n">impedance</span><span class="p">,</span>
                     <span class="n">name</span><span class="o">=</span><span class="n">jj_name_port</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># Looks QGeometry table to pull Lj and Cj</span>
-            <span class="n">jj_geom_table</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">design</span><span class="o">.</span><span class="n">qgeometry</span><span class="o">.</span><span class="n">tables</span><span class="p">[</span><span class="s1">'junction'</span><span class="p">]</span>
-            <span class="n">jj_of_interest</span> <span class="o">=</span> <span class="n">jj_geom_table</span><span class="p">[</span><span class="n">jj_geom_table</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span> <span class="o">==</span> <span class="n">qc_elt</span><span class="p">]</span>
-            <span class="n">Lvalue</span> <span class="o">=</span> <span class="n">parse_entry</span><span class="p">(</span><span class="n">jj_of_interest</span><span class="p">[</span><span class="s1">'aedt_hfss_inductance'</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
-            <span class="n">Cvalue</span> <span class="o">=</span> <span class="n">parse_entry</span><span class="p">(</span><span class="n">jj_of_interest</span><span class="p">[</span><span class="s1">'aedt_hfss_capacitance'</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">Lvalue</span> <span class="o">=</span> <span class="n">parse_entry</span><span class="p">(</span><span class="n">qgeom</span><span class="p">[</span><span class="s1">'aedt_hfss_inductance'</span><span class="p">])</span>
+            <span class="n">Cvalue</span> <span class="o">=</span> <span class="n">parse_entry</span><span class="p">(</span><span class="n">qgeom</span><span class="p">[</span><span class="s1">'aedt_hfss_capacitance'</span><span class="p">])</span>
 
             <span class="n">lumped_rlc_boundary</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">current_app</span><span class="o">.</span><span class="n">assign_lumped_rlc_to_sheet</span><span class="p">(</span>  <span class="c1"># noqa: F841</span>
                 <span class="n">assignment</span><span class="o">=</span><span class="n">poly_sheet</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
@@ -1623,7 +1620,7 @@
             
             <a href="https://github.com/pradyunsg/furo">Furo</a>
             <div class="last-updated">
-              Last updated on 2026/12/30</div>
+              Last updated on 2026/12/31</div>
           </div>
           <div class="right-details">
             
