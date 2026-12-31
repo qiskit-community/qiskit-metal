@@ -667,6 +667,17 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">renderer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">select_renderer</span><span class="p">(</span><span class="n">renderer_name</span><span class="p">)</span>
 
+        <span class="c1"># Only the user's overrides go in ``materials``. They take precedence over</span>
+        <span class="c1"># the layer stack, so defaults here would hide the layer stack's values.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="o">=</span> <span class="n">Dict</span><span class="p">(</span>
+            <span class="n">materials</span><span class="o">=</span><span class="n">Dict</span><span class="p">(),</span>
+            <span class="n">interfaces</span><span class="o">=</span><span class="n">Dict</span><span class="p">(),</span>
+            <span class="n">boundaries</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="n">mesh_spec</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">provenance</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">last_result</span> <span class="o">=</span> <span class="kc">None</span>
+
 <div class="viewcode-block" id="QSimulation.select_renderer">
 <a class="viewcode-back" href="../../../../apidocs/qiskit_metal.analyses.QSimulation.html#qiskit_metal.analyses.QSimulation.select_renderer">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">select_renderer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">renderer_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
@@ -855,6 +866,97 @@
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">run_sim</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_is_solver_backend</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""True when the selected renderer satisfies the Stage-3 :class:`SolverBackend` protocol."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">renderer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.analyses.simulation.results</span><span class="w"> </span><span class="kn">import</span> <span class="n">SolverBackend</span>
+
+        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">renderer</span><span class="p">,</span> <span class="n">SolverBackend</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_run_neutral</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">problem</span><span class="p">,</span>
+        <span class="n">study</span><span class="p">,</span>
+        <span class="n">outputs</span><span class="o">=</span><span class="p">(),</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Run a simulation through the solver-neutral :class:`SolverBackend` contract.</span>
+
+<span class="sd">        Applies ``self.model`` overrides, validates capabilities and geometry</span>
+<span class="sd">        requirements, invokes ``renderer.prepare(problem)`` and</span>
+<span class="sd">        ``renderer.solve(study)``, and records provenance.</span>
+<span class="sd">        """</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.analyses.simulation.capabilities</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">BackendCapabilityError</span><span class="p">,</span>
+            <span class="n">capabilities_for</span><span class="p">,</span>
+            <span class="n">requirements_from_problem</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.analyses.simulation.problem</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">LossInterface</span><span class="p">,</span>
+            <span class="n">MeshSpec</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"boundaries"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">problem</span><span class="o">.</span><span class="n">boundaries</span><span class="o">.</span><span class="n">is_default</span><span class="p">:</span>
+            <span class="n">problem</span><span class="o">.</span><span class="n">boundaries</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">boundaries</span>
+
+        <span class="n">model_interfaces</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"interfaces"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">model_interfaces</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">problem</span><span class="o">.</span><span class="n">boundaries</span><span class="o">.</span><span class="n">interfaces</span><span class="p">:</span>
+            <span class="n">converted</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">spec</span> <span class="ow">in</span> <span class="n">model_interfaces</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">LossInterface</span><span class="p">):</span>
+                    <span class="n">converted</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">spec</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">converted</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">LossInterface</span><span class="p">(</span>
+                        <span class="n">thickness</span><span class="o">=</span><span class="n">spec</span><span class="p">[</span><span class="s2">"thickness"</span><span class="p">],</span>
+                        <span class="n">eps_r</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"eps_r"</span><span class="p">]),</span>
+                        <span class="n">tan_delta</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">spec</span><span class="p">[</span><span class="s2">"tan_delta"</span><span class="p">]),</span>
+                    <span class="p">)</span>
+            <span class="n">problem</span><span class="o">.</span><span class="n">boundaries</span><span class="o">.</span><span class="n">interfaces</span> <span class="o">=</span> <span class="n">converted</span>
+
+        <span class="n">model_mesh</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mesh_spec"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">model_mesh</span><span class="p">,</span> <span class="n">MeshSpec</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">problem</span><span class="o">.</span><span class="n">mesh</span><span class="o">.</span><span class="n">max_size</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">problem</span><span class="o">.</span><span class="n">mesh</span><span class="o">.</span><span class="n">min_size</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">problem</span><span class="o">.</span><span class="n">mesh</span><span class="o">.</span><span class="n">refine</span>
+        <span class="p">):</span>
+            <span class="n">problem</span><span class="o">.</span><span class="n">mesh</span> <span class="o">=</span> <span class="n">model_mesh</span>
+
+        <span class="n">problem</span><span class="o">.</span><span class="n">materials</span> <span class="o">=</span> <span class="n">Dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"materials"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+        <span class="n">problem</span><span class="o">.</span><span class="n">interfaces</span> <span class="o">=</span> <span class="n">Dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"interfaces"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+
+        <span class="n">problem</span><span class="o">.</span><span class="n">validate</span><span class="p">()</span>
+
+        <span class="n">caps</span> <span class="o">=</span> <span class="n">capabilities_for</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">renderer_name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">renderer</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">caps</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">req</span> <span class="o">=</span> <span class="n">requirements_from_problem</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">study</span><span class="p">,</span> <span class="n">outputs</span><span class="o">=</span><span class="n">outputs</span><span class="p">)</span>
+            <span class="n">report</span> <span class="o">=</span> <span class="n">caps</span><span class="o">.</span><span class="n">check</span><span class="p">(</span><span class="n">req</span><span class="p">,</span> <span class="n">study</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">report</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">BackendCapabilityError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">(renderer_name=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">renderer_name</span><span class="si">!r}</span><span class="s2">): "</span>
+                    <span class="sa">f</span><span class="s2">"backend </span><span class="si">{</span><span class="n">caps</span><span class="o">.</span><span class="n">label</span><span class="si">!r}</span><span class="s2"> cannot run this problem; missing "</span>
+                    <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">missing</span><span class="p">)</span>
+                <span class="p">)</span>
+            <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">ignored</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="s2">"</span><span class="si">%s</span><span class="s2">(</span><span class="si">%r</span><span class="s2">) does not honor setting </span><span class="si">%r</span><span class="s2">; ignoring it."</span><span class="p">,</span>
+                    <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">renderer_name</span><span class="p">,</span>
+                    <span class="n">item</span><span class="p">,</span>
+                <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">report</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">renderer</span><span class="o">.</span><span class="n">prepare</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">renderer</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">study</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">last_result</span> <span class="o">=</span> <span class="n">result</span>
+        <span class="n">prov</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"provenance"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">prov</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="s2">"modes"</span><span class="p">):</span>
+            <span class="n">prov</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">modes</span><span class="p">,</span> <span class="s2">"provenance"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">provenance</span> <span class="o">=</span> <span class="n">prov</span>
+        <span class="k">return</span> <span class="n">result</span><span class="p">,</span> <span class="n">report</span>
 
 <div class="viewcode-block" id="QSimulation.run_sim">
 <a class="viewcode-back" href="../../../../apidocs/qiskit_metal.analyses.QSimulation.html#qiskit_metal.analyses.QSimulation.run_sim">[docs]</a>

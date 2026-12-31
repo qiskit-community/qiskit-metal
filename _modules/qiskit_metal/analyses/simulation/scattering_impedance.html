@@ -778,6 +778,44 @@
         <span class="c1"># wipe data from the previous run (if any)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">clear_data</span><span class="p">()</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_solver_backend</span><span class="p">():</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">qiskit_metal.analyses.simulation.problem</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+                <span class="n">SimulationProblem</span><span class="p">,</span>
+                <span class="n">study_from_setup</span><span class="p">,</span>
+            <span class="p">)</span>
+
+            <span class="n">problem</span> <span class="o">=</span> <span class="n">SimulationProblem</span><span class="o">.</span><span class="n">from_run_args</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">design</span><span class="p">,</span>
+                <span class="n">components</span><span class="o">=</span><span class="n">components</span><span class="p">,</span>
+                <span class="n">open_terminations</span><span class="o">=</span><span class="n">open_terminations</span><span class="p">,</span>
+                <span class="n">port_list</span><span class="o">=</span><span class="n">port_list</span><span class="p">,</span>
+                <span class="n">jj_to_port</span><span class="o">=</span><span class="n">jj_to_port</span><span class="p">,</span>
+                <span class="n">ignored_jjs</span><span class="o">=</span><span class="n">ignored_jjs</span><span class="p">,</span>
+                <span class="n">box_plus_buffer</span><span class="o">=</span><span class="n">box_plus_buffer</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">study</span> <span class="o">=</span> <span class="n">study_from_setup</span><span class="p">(</span><span class="s2">"drivenmodal"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">setup</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">default_setup</span><span class="p">)</span>
+            <span class="n">res</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_neutral</span><span class="p">(</span>
+                <span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span>
+                <span class="n">study</span><span class="o">=</span><span class="n">study</span><span class="p">,</span>
+                <span class="n">outputs</span><span class="o">=</span><span class="p">(</span><span class="s2">"network"</span><span class="p">,),</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">network</span> <span class="o">=</span> <span class="n">res</span>
+            <span class="n">base_name</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">name</span>
+                <span class="k">if</span> <span class="n">name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">design</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">design</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"design"</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">renderer_design_name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">base_name</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">renderer_name</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">setup_name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">setup</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"driven"</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sim_setup_name</span> <span class="o">=</span> <span class="n">setup_name</span>
+            <span class="n">sweep_cfg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">setup</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sweep_setup"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sweep_name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">sweep_cfg</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"sweep"</span><span class="p">)</span>
+            <span class="n">df_z</span><span class="p">,</span> <span class="n">df_y</span><span class="p">,</span> <span class="n">df_s</span> <span class="o">=</span> <span class="n">res</span><span class="o">.</span><span class="n">to_dataframes</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">param_z</span> <span class="o">=</span> <span class="n">df_z</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">param_y</span> <span class="o">=</span> <span class="n">df_y</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">param_s</span> <span class="o">=</span> <span class="n">df_s</span>
+            <span class="k">return</span> <span class="n">renderer_design_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">sim_setup_name</span>
+
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">renderer_initialized</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_initialize_renderer</span><span class="p">()</span>
 
