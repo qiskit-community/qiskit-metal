@@ -77,10 +77,10 @@ class QSimulation(QAnalysis):
         else:
             self.renderer = self.select_renderer(renderer_name)
 
-        from qiskit_metal.analyses.simulation.materials import default_materials
-
+        # Only the user's overrides go in ``materials``. They take precedence over
+        # the layer stack, so defaults here would hide the layer stack's values.
         self.model = Dict(
-            materials=default_materials(),
+            materials=Dict(),
             interfaces=Dict(),
             boundaries=None,
             mesh_spec=None,

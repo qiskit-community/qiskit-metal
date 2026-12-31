@@ -30,6 +30,7 @@ from qiskit_metal.analyses.simulation import (
     Provenance,
     ScatteringImpedanceSim,
     SolverBackend,
+    resolve_material,
 )
 from qiskit_metal.analyses.simulation.capabilities import Capabilities
 from qiskit_metal.designs.design_planar import DesignPlanar
@@ -177,3 +178,19 @@ def test_solver_backend_protocol_dispatch():
 
     ind = Inductance(matrix=pd.DataFrame([[1.0]], index=["a"], columns=["a"]))
     assert ind.units == "pH"
+
+
+def test_model_materials_hold_only_overrides():
+    """Prefilled defaults took precedence over values from the layer stack."""
+    sim = EigenmodeSim(DesignPlanar(), renderer_name=None)
+    layer_row = {"eps_r": 11.9}
+
+    def resolve():
+        overrides = sim.model.materials
+        return resolve_material("silicon", overrides=overrides, layer_row=layer_row)
+
+    assert resolve().eps_r == 11.9
+    sim.model.materials.silicon.tan_delta = 2.7e-6
+    assert (resolve().eps_r, resolve().tan_delta) == (11.9, 2.7e-6)
+    sim.model.materials.silicon.eps_r = 11.45
+    assert resolve().eps_r == 11.45
