@@ -615,11 +615,8 @@ class QHFSSPyaedt(QPyaedt):
                     impedance=impedance,
                     name=jj_name_port)
         else:
-            # Looks QGeometry table to pull Lj and Cj
-            jj_geom_table = self.design.qgeometry.tables['junction']
-            jj_of_interest = jj_geom_table[jj_geom_table['name'] == qc_elt]
-            Lvalue = parse_entry(jj_of_interest['aedt_hfss_inductance'][0])
-            Cvalue = parse_entry(jj_of_interest['aedt_hfss_capacitance'][0])
+            Lvalue = parse_entry(qgeom['aedt_hfss_inductance'])
+            Cvalue = parse_entry(qgeom['aedt_hfss_capacitance'])
 
             lumped_rlc_boundary = self.current_app.assign_lumped_rlc_to_sheet(  # noqa: F841
                 assignment=poly_sheet.name,

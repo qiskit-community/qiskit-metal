@@ -16,6 +16,10 @@ The changelog for all releases can be found in the release page: [![Releases](ht
 
 - **Materials in `default_materials()` no longer need a permittivity option in the Elmer renderer** (#1276). A sapphire layer, for example, now uses `(9.3, 9.3, 11.5)`; in v0.11.0 it raised an error until you set `eps_r`. Check that the default suits your substrate.
 
+### Fixed
+
+- **The pyaedt HFSS renderers gave every junction the Lj and Cj of the first junction with the same name.** Two `TransmonCross` qubits with 10 and 8 nH were both 10 nH in HFSS. Each junction now gets its own values.
+
 ## Quantum Metal v0.11.1 (pax source distribution)
 
 ### Build
