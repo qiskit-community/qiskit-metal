@@ -39,6 +39,7 @@ from qiskit_metal.renderers.renderer_ansys_pyaedt.q3d_renderer_aedt import QQ3DP
 from qiskit_metal.renderers.renderer_ansys import ansys_renderer
 
 from qiskit_metal.qgeometries.qgeometries_handler import QGeometryTables
+from qiskit_metal.qlibrary.qubits.transmon_cross import TransmonCross
 from qiskit_metal.qlibrary.qubits.transmon_pocket import TransmonPocket
 from qiskit_metal import draw
 
@@ -1096,6 +1097,23 @@ class TestRenderers(unittest.TestCase):
 
         self.assertIn("eigenmode", QHFSSPyaedt.default_setup)
         self.assertIn("drivenmodal", QHFSSPyaedt.default_setup)
+
+    def test_pyaedt_hfss_junction_values(self):
+        """Every junction got the Lj and Cj of the first one with its name."""
+        design = designs.MultiPlanar({}, overwrite_enabled=True)
+        for name, lj, cj in (("Q1", 10e-9, 0), ("Q2", 8e-9, 2e-15)):
+            options = dict(aedt_hfss_inductance=lj, aedt_hfss_capacitance=cj)
+            TransmonCross(design, name, options=options)
+        renderer = object.__new__(QHFSSEigenmodePyaedt)
+        renderer._design = design
+        renderer.assign_mesh = []
+        renderer.current_app = MagicMock(solution_type="Eigenmode")
+        for _, junction in design.qgeometry.tables["junction"].iterrows():
+            renderer.render_element_junction(junction, None, None)
+
+        calls = renderer.current_app.assign_lumped_rlc_to_sheet.call_args_list
+        values = [(c.kwargs["inductance"], c.kwargs["capacitance"]) for c in calls]
+        self.assertEqual(values, [(10e-9, 0), (8e-9, 2e-15)])
 
 
 if __name__ == "__main__":
