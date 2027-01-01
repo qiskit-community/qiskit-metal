@@ -185,12 +185,14 @@ class EPRanalysis(QAnalysis):
                 cjs_f = jepr.C
                 p_cap = jepr.p_cap
                 j_names = jepr.junctions
+                dissipatives = getattr(jepr, "surface_epr", None)
             else:
                 ljs_h = np.zeros(0, dtype=float)
                 p_signed = np.zeros((n_modes, 0), dtype=float)
                 cjs_f = None
                 p_cap = None
                 j_names = []
+                dissipatives = None
             return self.run_from_arrays(
                 freqs_GHz=modes.freq_ghz,
                 Ljs_H=ljs_h,
@@ -200,6 +202,7 @@ class EPRanalysis(QAnalysis):
                 p_cap=p_cap,
                 junction_names=j_names,
                 mode_names=list(range(n_modes)),
+                dissipatives=dissipatives,
                 no_junctions=no_junctions,
                 **kwargs,
             )
@@ -227,7 +230,9 @@ class EPRanalysis(QAnalysis):
         junction_names=None,
         mode_names=None,
         variables=None,
+        dissipatives=None,
         energies=None,
+        renorm_pj=None,
         cos_trunc=None,
         fock_trunc=None,
         variation: str = "0",
@@ -243,6 +248,19 @@ class EPRanalysis(QAnalysis):
         """
         import inspect
         import numpy as np
+
+        freqs_arr = np.asarray(freqs_GHz, dtype=float)
+        ljs_arr = np.asarray(Ljs_H, dtype=float)
+        if no_junctions and ljs_arr.size == 0:
+            q_arr = (
+                np.full(freqs_arr.size, np.inf, dtype=float)
+                if Qs is None
+                else np.asarray(Qs, dtype=float)
+            )
+            self.quantum_analysis = None
+            res = {str(variation): {"freqs_GHz": freqs_arr, "Qs": q_arr}}
+            self.results = res
+            return res
 
         try:
             import pyEPR as epr
@@ -262,8 +280,7 @@ class EPRanalysis(QAnalysis):
 
         cos_trunc = self.setup.cos_trunc if cos_trunc is None else cos_trunc
         fock_trunc = self.setup.fock_trunc if fock_trunc is None else fock_trunc
-        freqs_arr = np.asarray(freqs_GHz, dtype=float)
-        if fock_trunc is not None:
+        if fock_trunc is not None and not no_junctions:
             self._warn_large_hilbert_space(fock_trunc, n_modes=len(freqs_arr))
 
         from_arrays_kwargs = {
@@ -279,14 +296,19 @@ class EPRanalysis(QAnalysis):
             "variation": variation,
             "do_print_info": bool(print_result),
         }
+        if dissipatives is not None:
+            from_arrays_kwargs["dissipatives"] = dissipatives
         if energies is not None:
             from_arrays_kwargs["energies"] = energies
+        if renorm_pj is not None:
+            from_arrays_kwargs["renorm_pj"] = renorm_pj
 
         qa = from_arrays(**from_arrays_kwargs)
         self.quantum_analysis = qa
         if no_junctions:
-            self.results = qa.results
-            return qa.results
+            res = getattr(qa, "data", qa.results)
+            self.results = res
+            return res
 
         supported = set(inspect.signature(qa.analyze_variation).parameters)
         raw_kwargs = {
