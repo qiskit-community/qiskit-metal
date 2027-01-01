@@ -164,12 +164,48 @@ class EPRanalysis(QAnalysis):
             self.sim.run(*args, **kwargs)
         return self.run_epr()
 
-    def run_epr(self, no_junctions=False):
+    def run_epr(self, no_junctions=False, **kwargs):
         """Executes the epr analysis from the extracted eigenmode,
         and based on the setup values.
         """
         # wipe data from the previous run (if any)
         self.clear_data()
+
+        if getattr(self.sim, "modes", None) is not None and (
+            no_junctions or getattr(self.sim, "junction_epr", None) is not None
+        ):
+            import numpy as np
+
+            modes = self.sim.modes
+            jepr = getattr(self.sim, "junction_epr", None)
+            n_modes = len(modes.freq_ghz)
+            if jepr is not None:
+                ljs_h = jepr.L
+                p_signed = jepr.p
+                cjs_f = jepr.C
+                p_cap = jepr.p_cap
+                j_names = jepr.junctions
+                dissipatives = getattr(jepr, "surface_epr", None)
+            else:
+                ljs_h = np.zeros(0, dtype=float)
+                p_signed = np.zeros((n_modes, 0), dtype=float)
+                cjs_f = None
+                p_cap = None
+                j_names = []
+                dissipatives = None
+            return self.run_from_arrays(
+                freqs_GHz=modes.freq_ghz,
+                Ljs_H=ljs_h,
+                p_signed=p_signed,
+                Qs=modes.q,
+                Cjs_F=cjs_f,
+                p_cap=p_cap,
+                junction_names=j_names,
+                mode_names=list(range(n_modes)),
+                dissipatives=dissipatives,
+                no_junctions=no_junctions,
+                **kwargs,
+            )
 
         self.get_stored_energy(no_junctions)
         if not no_junctions:
@@ -181,6 +217,111 @@ class EPRanalysis(QAnalysis):
                 self.logger.error(
                     "Please install a more recent version of pyEPR (>=0.8.5.3)"
                 )
+
+    def run_from_arrays(
+        self,
+        *,
+        freqs_GHz,
+        Ljs_H,
+        p_signed,
+        Qs=None,
+        Cjs_F=None,
+        p_cap=None,
+        junction_names=None,
+        mode_names=None,
+        variables=None,
+        dissipatives=None,
+        energies=None,
+        renorm_pj=None,
+        cos_trunc=None,
+        fock_trunc=None,
+        variation: str = "0",
+        print_result: bool = False,
+        no_junctions: bool = False,
+        **kwargs,
+    ):
+        """Run solver-neutral EPR quantization via ``pyEPR.QuantumAnalysis.from_arrays``.
+
+        Delegates all EPR numerics to pyEPR without requiring Ansys COM or
+        intermediate pickle files on disk. Requires ``pyEPR-quantum>=1.1.0``
+        providing ``QuantumAnalysis.from_arrays``.
+        """
+        import inspect
+        import numpy as np
+
+        freqs_arr = np.asarray(freqs_GHz, dtype=float)
+        ljs_arr = np.asarray(Ljs_H, dtype=float)
+        if no_junctions and ljs_arr.size == 0:
+            q_arr = (
+                np.full(freqs_arr.size, np.inf, dtype=float)
+                if Qs is None
+                else np.asarray(Qs, dtype=float)
+            )
+            self.quantum_analysis = None
+            res = {str(variation): {"freqs_GHz": freqs_arr, "Qs": q_arr}}
+            self.results = res
+            return res
+
+        try:
+            import pyEPR as epr
+        except ImportError as exc:
+            raise ImportError(
+                "EPRanalysis.run_from_arrays requires pyEPR-quantum>=1.1.0. "
+                "Install with: pip install 'pyEPR-quantum>=1.1.0' (or 'quantum-metal[ansys]')."
+            ) from exc
+
+        from_arrays = getattr(epr.QuantumAnalysis, "from_arrays", None)
+        if from_arrays is None:
+            raise ImportError(
+                "EPRanalysis.run_from_arrays requires pyEPR-quantum>=1.1.0 "
+                "providing QuantumAnalysis.from_arrays. "
+                "Please upgrade pyEPR-quantum."
+            )
+
+        cos_trunc = self.setup.cos_trunc if cos_trunc is None else cos_trunc
+        fock_trunc = self.setup.fock_trunc if fock_trunc is None else fock_trunc
+        if fock_trunc is not None and not no_junctions:
+            self._warn_large_hilbert_space(fock_trunc, n_modes=len(freqs_arr))
+
+        from_arrays_kwargs = {
+            "freqs_GHz": freqs_arr,
+            "Ljs_H": Ljs_H,
+            "p_signed": p_signed,
+            "Qs": Qs,
+            "Cjs_F": Cjs_F,
+            "p_cap": p_cap,
+            "junction_names": junction_names,
+            "mode_names": mode_names,
+            "variables": variables,
+            "variation": variation,
+            "do_print_info": bool(print_result),
+        }
+        if dissipatives is not None:
+            from_arrays_kwargs["dissipatives"] = dissipatives
+        if energies is not None:
+            from_arrays_kwargs["energies"] = energies
+        if renorm_pj is not None:
+            from_arrays_kwargs["renorm_pj"] = renorm_pj
+
+        qa = from_arrays(**from_arrays_kwargs)
+        self.quantum_analysis = qa
+        if no_junctions:
+            res = getattr(qa, "data", qa.results)
+            self.results = res
+            return res
+
+        supported = set(inspect.signature(qa.analyze_variation).parameters)
+        raw_kwargs = {
+            "cos_trunc": cos_trunc,
+            "fock_trunc": fock_trunc,
+            "print_result": bool(print_result),
+        }
+        raw_kwargs.update(kwargs)
+        call_kwargs = {k: v for k, v in raw_kwargs.items() if k in supported}
+
+        res = qa.analyze_all_variations(**call_kwargs)
+        self.results = res
+        return res
 
     # TODO: all the epr methods should not use the renderer. Now they are forced to because of the
     #  pyEPR dependency from pinfo. pinfo however is Ansys specific and cannot be generalized as-is
@@ -234,22 +375,29 @@ class EPRanalysis(QAnalysis):
     # diagonalisation in pyEPR (16 bytes per complex entry).
     _LARGE_HILBERT_SPACE = 20_000
 
-    def _warn_large_hilbert_space(self, fock_trunc: int):
+    def _warn_large_hilbert_space(self, fock_trunc, *, n_modes: int | None = None):
         """Warn before a numerical diagonalisation that will need a lot of
         memory. pyEPR builds a ``fock_trunc ** n_modes`` Hilbert space (#1018).
         """
-        n_modes = getattr(getattr(self.sim, "setup", None), "n_modes", None)
-        if not isinstance(n_modes, int) or not isinstance(fock_trunc, int):
+        import math
+
+        if n_modes is None:
+            n_modes = getattr(getattr(self.sim, "setup", None), "n_modes", None)
+        if isinstance(fock_trunc, (tuple, list)):
+            states = math.prod(int(x) for x in fock_trunc)
+            desc = " * ".join(str(x) for x in fock_trunc)
+        elif isinstance(n_modes, int) and isinstance(fock_trunc, int):
+            states = fock_trunc**n_modes
+            desc = f"{fock_trunc}**{n_modes}"
+        else:
             return
-        states = fock_trunc**n_modes
         if states > self._LARGE_HILBERT_SPACE:
             gb = states**2 * 16 / 1e9
             self.logger.warning(
-                "Spectrum analysis: fock_trunc**n_modes = %d**%d = %d states; a "
+                "Spectrum analysis: Hilbert space size %s = %d states; a "
                 "dense matrix of that size needs about %.0f GB. If you run out of "
                 "memory, lower setup.fock_trunc or analyse a subset of modes.",
-                fock_trunc,
-                n_modes,
+                desc,
                 states,
                 gb,
             )
