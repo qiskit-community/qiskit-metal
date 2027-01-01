@@ -96,9 +96,10 @@ class RouteMeander(QRoute):
 
         # The first build misses total_length when adjust_length cannot place
         # the remaining slack. The meander target above counts the leads at
-        # their straight-line length, while QRoute.length takes
-        # (2 - pi/2) * fillet off every corner, including the corners of
-        # jogged leads, so the target is too small by that amount (#1234). Feed
+        # their straight-line length, while the length the meander is sized
+        # with (_length_every_corner_rounded) takes (2 - pi/2) * fillet off
+        # every corner, including the corners of jogged leads, so the target
+        # is too small by that amount (#1234). Feed
         # the miss back into the meander's target length, also try the route
         # without a meander, and keep the best build (see _pick_build). Routes
         # the first build gets right are not rebuilt.
@@ -113,6 +114,15 @@ class RouteMeander(QRoute):
         self.intermediate_pts = best["pts"]
         for message in best["messages"]:
             self.logger.warning(message)
+
+        def shift(delta_length):
+            pts = self.intermediate_pts
+            self.intermediate_pts = self.adjust_length(
+                delta_length, pts, meander_start_point, meander_end_point
+            )
+            return lambda: setattr(self, "intermediate_pts", pts)
+
+        self._shift_toward_drawn_length(shift)
         self._warn_length_mismatch(best["n_meander_pts"])
 
         # Make points into elements
@@ -121,6 +131,31 @@ class RouteMeander(QRoute):
     #: Largest difference, in design units, between the drawn length and
     #: ``total_length`` that ``make`` accepts without refitting or warning.
     LENGTH_TOLERANCE = 1e-4
+
+    def _shift_toward_drawn_length(self, shift):
+        """Bring the drawn length closer to ``total_length``.
+
+        The meander is sized as if every corner were a rounded right angle.
+        Corners left sharp do not save anything and other angles save a
+        different amount, so ``self.length``, the drawn length, can still
+        miss.
+        ``shift(delta_length)`` widens the meander by ``delta_length`` and
+        returns a function that undoes it. A shift is kept only if it brings
+        the drawn length closer and does not leave more corners sharp, so a
+        meander never gives up its fillets to reach the length.
+        """
+        for _ in range(2):
+            delta_length = self.p.total_length - self.length
+            if abs(delta_length) <= self.LENGTH_TOLERANCE:
+                return
+            sharp = self._sharp_corner_count()
+            undo = shift(delta_length)
+            if (
+                abs(self.p.total_length - self.length) >= abs(delta_length)
+                or self._sharp_corner_count() > sharp
+            ):
+                undo()
+                return
 
     def _meander_warn(self, message: str):
         """Log a meander warning, or hold it while ``make`` tries builds."""
@@ -135,8 +170,9 @@ class RouteMeander(QRoute):
         """Build the meander for a target meander length.
 
         Sets ``self.intermediate_pts`` and returns the build: its points, its
-        length error (drawn minus ``total_length``), the warnings
-        ``connect_meandered`` raised for it, and the number of meander points.
+        length error (``_length_every_corner_rounded`` minus
+        ``total_length``), the warnings ``connect_meandered`` raised for it,
+        and the number of meander points.
         """
         self._length_segment = length_segment
         self._meander_messages = []
@@ -144,10 +180,13 @@ class RouteMeander(QRoute):
             arc_pts = self.connect_meandered(start_pt, end_pt)
             self.intermediate_pts = arc_pts
             pts = self.adjust_length(
-                self.p.total_length - self.length, arc_pts, start_pt, end_pt
+                self.p.total_length - self._length_every_corner_rounded(),
+                arc_pts,
+                start_pt,
+                end_pt,
             )
             self.intermediate_pts = pts
-            error = self.length - self.p.total_length
+            error = self._length_every_corner_rounded() - self.p.total_length
         finally:
             messages, self._meander_messages = self._meander_messages, None
         return dict(
@@ -161,10 +200,10 @@ class RouteMeander(QRoute):
     def _fit_meander_length(
         self, first: dict, start_pt: QRoutePoint, end_pt: QRoutePoint
     ) -> list:
-        """Secant iteration on the meander's target length so that the drawn
-        length reaches ``total_length``. Returns every trial build.
+        """Secant iteration on the meander's target length so that the length
+        it is sized with reaches ``total_length``. Returns every trial build.
 
-        The drawn length is piecewise in the target length: it can stay flat
+        That length is piecewise in the target length: it can stay flat
         (wiggles snapped to the leads by ``prevent_short_edges``) and then
         jump, so the iteration can stall or step over ``total_length``; the
         caller picks among the trials.
@@ -191,7 +230,7 @@ class RouteMeander(QRoute):
         return dict(
             length_segment=self._length_segment,
             pts=pts,
-            error=self.length - self.p.total_length,
+            error=self._length_every_corner_rounded() - self.p.total_length,
             messages=[],
             n_meander_pts=0,
         )

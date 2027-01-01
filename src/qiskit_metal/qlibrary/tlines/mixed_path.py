@@ -160,9 +160,7 @@ class RouteMixed(RoutePathfinder, RouteMeander):
             list(self.intermediate_pts.values()), axis=0
         )
 
-        if any(count_meanders_list):
-            # refine length of meanders
-            total_delta_length = self.p.total_length - self.length
+        def refine(total_delta_length):
             individual_delta_length = total_delta_length / len(meanders)
             for m in meanders:
                 arc_pts = dictionary_intermediate_pts[m][:-1]
@@ -183,6 +181,26 @@ class RouteMixed(RoutePathfinder, RouteMeander):
                 dictionary_intermediate_pts[m] = np.concatenate(
                     [dictionary_intermediate_pts[m], [anchors[m]]], axis=0
                 )
+            self.intermediate_pts = np.concatenate(
+                list(dictionary_intermediate_pts.values()), axis=0
+            )
+
+        def shift(delta_length):
+            saved = dict(dictionary_intermediate_pts), self.intermediate_pts
+            refine(delta_length)
+
+            def undo():
+                dictionary_intermediate_pts.update(saved[0])
+                self.intermediate_pts = saved[1]
+
+            return undo
+
+        if any(count_meanders_list):
+            # refine length of meanders, sized as if every corner were a
+            # rounded right angle as before #1292, then shift them for what
+            # the drawn length still misses
+            refine(self.p.total_length - self._length_every_corner_rounded())
+            self._shift_toward_drawn_length(shift)
         self.intermediate_pts = np.concatenate(
             list(dictionary_intermediate_pts.values()), axis=0
         )
